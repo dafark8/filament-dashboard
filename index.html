@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Filament Dashboard</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>Filament Dashboard</h1>
+    <div class="topbar__right">
+      <div class="topbar__actions">
+        <button class="btn-topbar" id="exportBtn">Export ↓</button>
+        <label class="btn-topbar" id="importLabel">
+          Import ↑
+          <input type="file" id="importFile" accept=".json" />
+        </label>
+      </div>
+      <span class="topbar__date" id="todayDate">—</span>
+    </div>
+  </header>
+
+  <nav class="tab-bar">
+    <button class="tab-btn active" data-tab="ams">AMS Slots</button>
+    <button class="tab-btn" data-tab="inventory">Inventory</button>
+    <button class="tab-btn" data-tab="prints">Print Log</button>
+    <button class="tab-btn" data-tab="stats">Stats</button>
+    <button class="tab-btn tab-btn--action" data-tab="register">+ Register Print</button>
+  </nav>
+
+  <main class="layout">
+
+    <!-- AMS Slots -->
+    <section class="pane" id="pane-ams">
+      <div class="card">
+        <h2>AMS Slots <span class="muted" id="amsSummary"></span></h2>
+        <div class="ams-grid" id="amsGrid"></div>
+      </div>
+    </section>
+
+    <!-- Spool Inventory -->
+    <section class="pane hidden" id="pane-inventory">
+      <div class="card">
+        <div class="card-header">
+          <h2>Spool Inventory <span class="muted" id="inventorySummary"></span></h2>
+          <button class="btn-secondary" id="addSpoolBtn">+ Add Spool</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="inventoryTable">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Brand</th>
+                <th>Color</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th>Loaded</th>
+                <th>Completed</th>
+                <th class="num">Start (g)</th>
+                <th class="num">Remaining (g)</th>
+                <th class="num">Prints</th>
+                <th class="action-col"></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Print Log -->
+    <section class="pane hidden" id="pane-prints">
+      <div class="card">
+        <h2>Print Log <span class="muted" id="printsSummary"></span></h2>
+        <div class="table-wrap">
+          <table class="data-table" id="printsTable">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Item</th>
+                <th class="num">Savings</th>
+                <th>Filament used</th>
+                <th class="action-col"></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stats -->
+    <section class="pane hidden" id="pane-stats">
+      <div class="stats-layout" id="statsContent"></div>
+    </section>
+
+    <!-- Register Print -->
+    <section class="pane hidden" id="pane-register">
+      <div class="card">
+        <h2>Register Print</h2>
+        <form id="registerForm" class="register-form">
+          <div class="field">
+            <label for="itemName">Item name <span class="required">*</span></label>
+            <input type="text" id="itemName" required placeholder="e.g. Phone Stand" />
+          </div>
+
+          <div class="field">
+            <label>Filaments used</label>
+            <div id="spoolChecklist" class="spool-checklist"></div>
+          </div>
+
+          <div class="field field--half">
+            <label for="savingsInput">Retail value saved <span class="muted">optional ($)</span></label>
+            <input type="number" id="savingsInput" step="0.01" min="0" placeholder="0.00" />
+          </div>
+
+          <div class="field">
+            <button type="submit" class="btn-primary">Log Print</button>
+          </div>
+        </form>
+        <div id="successMsg" class="success-msg hidden">Print logged!</div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal overlay — content is injected by JS for swap, add spool, and delete print -->
+  <div id="modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modalTitle"></h3>
+        <button class="modal-close" id="modalClose" aria-label="Close">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="data/spools.js"></script>
+  <script src="data/prints.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

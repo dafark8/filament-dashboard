@@ -1,0 +1,830 @@
+// Filament Dashboard — Phase 1 views + Phase 3 Register Print.
+// Data is seeded from data/spools.js + data/prints.js on first load, then persisted in localStorage.
+
+const AMS_SLOT_COUNT = 4;
+
+// --- Storage ---
+const KEYS = { spools: 'fd_spools', prints: 'fd_prints', seeded: 'fd_seeded' };
+
+function seedIfNeeded() {
+  if (!localStorage.getItem(KEYS.seeded)) {
+    localStorage.setItem(KEYS.spools, JSON.stringify(window.SPOOLS));
+    localStorage.setItem(KEYS.prints, JSON.stringify(window.PRINTS));
+    localStorage.setItem(KEYS.seeded, '1');
+  }
+}
+
+function loadSpools() { return JSON.parse(localStorage.getItem(KEYS.spools)) || []; }
+function loadPrints() { return JSON.parse(localStorage.getItem(KEYS.prints)) || []; }
+function saveSpools(s) { localStorage.setItem(KEYS.spools, JSON.stringify(s)); }
+function savePrints(p) { localStorage.setItem(KEYS.prints, JSON.stringify(p)); }
+
+// Maps spool color names to display colors for the AMS slot header bar.
+const COLOR_MAP = {
+  'Black':  '#374151',
+  'Blue':   '#3b82f6',
+  'Green':  '#22c55e',
+  'Grey':   '#9ca3af',
+  'Orange': '#f97316',
+  'Red':    '#ef4444',
+  'White':  '#e5e7eb',
+};
+
+// --- Helpers ---
+function byId(spools) { return Object.fromEntries(spools.map(s => [s.id, s])); }
+function escHtml(v) { return String(v ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function label(s) { return `${s.brand} ${s.color} ${s.type}`; }
+function fmtG(g) { return g == null ? '—' : `${(+g).toFixed(2)}g`; }
+function fmtDate(iso) {
+  if (!iso) return '—';
+  return new Date(iso + 'T00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+function pill(status) {
+  return `<span class="pill pill--${status.toLowerCase().replace(/[^a-z]/g, '-')}">${status}</span>`;
+}
+function pct(rem, start) { return start ? Math.max(0, Math.min(100, (rem / start) * 100)) : 0; }
+function todayISO() { return new Date().toISOString().slice(0, 10); }
+
+// --- Tabs ---
+function switchTab(id) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('hidden', p.id !== 'pane-' + id));
+}
+
+// --- AMS view ---
+function renderAMS() {
+  const spools = loadSpools();
+  const loaded = spools.filter(s => s.status === 'Loaded')
+    .sort((a, b) => (a.dateLoaded || '').localeCompare(b.dateLoaded || ''));
+
+  document.getElementById('amsSummary').textContent = `(${loaded.length} of ${AMS_SLOT_COUNT} filled)`;
+  const grid = document.getElementById('amsGrid');
+  grid.innerHTML = '';
+
+  for (let i = 0; i < AMS_SLOT_COUNT; i++) {
+    const div = document.createElement('div');
+    const s = loaded[i];
+    if (!s) {
+      div.className = 'slot slot--empty';
+      div.innerHTML = `<div class="slot__num">Slot ${i + 1}</div><div class="slot__empty">empty</div>`;
+    } else {
+      const p = pct(s.remainingG, s.startingVolumeG);
+      const barColor = COLOR_MAP[s.color] || '#d1d5db';
+      div.className = 'slot';
+      div.innerHTML = `
+        <div class="slot__color-bar" style="background:${barColor}"></div>
+        <div class="slot__content">
+          <div class="slot__num">Slot ${i + 1}</div>
+          <div class="slot__title">${label(s)}</div>
+          <div class="slot__bar"><div class="slot__bar-fill" style="width:${p}%"></div></div>
+          <div class="slot__meta">
+            <span>${fmtG(s.remainingG)} left</span>
+            <span class="muted">of ${s.startingVolumeG}g</span>
+          </div>
+          <div class="slot__sub muted">Loaded ${fmtDate(s.dateLoaded)} · ${s.numberOfPrints} prints</div>
+          <button class="btn-swap" data-spool-id="${s.id}">Swap Filament</button>
+        </div>
+      `;
+    }
+    grid.appendChild(div);
+  }
+
+  grid.addEventListener('click', e => {
+    const btn = e.target.closest('.btn-swap');
+    if (btn) openSwapModal(parseInt(btn.dataset.spoolId, 10));
+  });
+}
+
+// --- Inventory view ---
+function renderInventory() {
+  const spools = loadSpools();
+  const active = spools.filter(s => s.status !== 'Finished').length;
+  document.getElementById('inventorySummary').textContent = `(${spools.length} total, ${active} active)`;
+  const tbody = document.querySelector('#inventoryTable tbody');
+  tbody.innerHTML = '';
+  spools.forEach(s => {
+    const tr = document.createElement('tr');
+    if (s.status === 'Finished') tr.classList.add('row--finished');
+    tr.innerHTML = `
+      <td>${s.id}</td><td>${s.brand}</td><td>${s.color}</td><td>${s.type}</td>
+      <td>${pill(s.status)}</td>
+      <td>${fmtDate(s.dateLoaded)}</td><td>${fmtDate(s.dateCompleted)}</td>
+      <td class="num">${s.startingVolumeG}</td>
+      <td class="num">${s.remainingG}</td>
+      <td class="num">${s.numberOfPrints}</td>
+      <td class="action-col"><button class="btn-edit" data-spool-id="${s.id}" title="Edit spool">Edit</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// --- Print Log view ---
+function renderPrints() {
+  const prints = loadPrints();
+  const spools = loadSpools();
+  const map = byId(spools);
+  const totalSavings = prints.reduce((sum, p) => sum + (p.savingsUSD || 0), 0);
+  document.getElementById('printsSummary').textContent =
+    `(${prints.length} prints · $${totalSavings.toFixed(2)} retail value saved)`;
+
+  const tbody = document.querySelector('#printsTable tbody');
+  tbody.innerHTML = '';
+  [...prints].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).forEach(p => {
+    const usage = p.usage.length
+      ? p.usage.map(u => {
+          const s = map[u.spoolId];
+          return `<span class="usage-chip">${s ? label(s) : 'spool ' + u.spoolId} · ${u.grams}g</span>`;
+        }).join(' ')
+      : '<span class="muted">no usage logged</span>';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${fmtDate(p.date)}</td>
+      <td>${p.item}</td>
+      <td class="num">${p.savingsUSD != null ? '$' + (+p.savingsUSD).toFixed(2) : '—'}</td>
+      <td>${usage}</td>
+      <td class="action-col"><button class="btn-del" data-print-id="${p.id}" title="Delete print and return filament">✕</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// --- Export / Import ---
+function exportData() {
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    spools: loadSpools(),
+    prints: loadPrints(),
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `filament-dashboard-${todayISO()}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function handleImportFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    let data;
+    try {
+      data = JSON.parse(e.target.result);
+    } catch {
+      openModal('Import Failed', `
+        <p>Could not read that file. Make sure it's a JSON export from this dashboard.</p>
+        <div class="modal-actions"><button class="btn-ghost" onclick="closeModal()">Close</button></div>
+      `);
+      return;
+    }
+
+    if (!Array.isArray(data.spools) || !Array.isArray(data.prints)) {
+      openModal('Import Failed', `
+        <p>File doesn't look like a filament dashboard export — expected <code>spools</code> and <code>prints</code> arrays.</p>
+        <div class="modal-actions"><button class="btn-ghost" onclick="closeModal()">Close</button></div>
+      `);
+      return;
+    }
+
+    const exportedAt = data.exportedAt ? `<p class="modal-note">Exported: ${new Date(data.exportedAt).toLocaleString()}</p>` : '';
+    openModal('Confirm Import', `
+      <p>Replace all current data with:</p>
+      <ul class="return-list">
+        <li><strong>${data.spools.length}</strong> spools</li>
+        <li><strong>${data.prints.length}</strong> prints</li>
+      </ul>
+      ${exportedAt}
+      <p class="modal-note">Your current data will be overwritten and cannot be recovered.</p>
+      <div class="modal-actions">
+        <button class="btn-ghost" onclick="closeModal()">Cancel</button>
+        <button class="btn-primary" onclick="confirmImport()">Import</button>
+      </div>
+    `);
+
+    // Stash parsed data for confirmImport to use
+    window._pendingImport = data;
+  };
+  reader.readAsText(file);
+}
+
+function confirmImport() {
+  const data = window._pendingImport;
+  if (!data) { closeModal(); return; }
+  saveSpools(data.spools);
+  savePrints(data.prints);
+  localStorage.setItem(KEYS.seeded, '1');
+  window._pendingImport = null;
+  closeModal();
+  renderAMS();
+  renderInventory();
+  renderPrints();
+  renderRegisterForm();
+}
+
+// --- Modal ---
+function openModal(title, bodyHtml) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').innerHTML = bodyHtml;
+  document.getElementById('modal').classList.remove('hidden');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.add('hidden');
+}
+
+// --- Swap Filament ---
+let _swapCurrentSpoolId = null;
+
+function openSwapModal(currentSpoolId) {
+  _swapCurrentSpoolId = currentSpoolId;
+  const spools = loadSpools();
+  const current = spools.find(s => s.id === currentSpoolId);
+  const available = spools.filter(s => s.status !== 'Loaded' && s.status !== 'Finished');
+
+  if (!available.length) {
+    openModal('Swap Filament', `
+      <p>No spools available in inventory to swap with. Add a spool first.</p>
+      <div class="modal-actions"><button class="btn-ghost" onclick="closeModal()">Close</button></div>
+    `);
+    return;
+  }
+
+  const options = available.map(s =>
+    `<option value="${s.id}">${label(s)} — ${s.status} (${fmtG(s.remainingG)} left)</option>`
+  ).join('');
+
+  openModal('Swap Filament', `
+    <p>Removing from AMS: <strong>${label(current)}</strong></p>
+    <p class="modal-note">It will be set to <em>Open</em> in your inventory.</p>
+    <div class="field" style="margin-top:1rem">
+      <label for="swapSelect">Load from inventory:</label>
+      <select id="swapSelect" class="select-input">
+        <option value="">— choose a spool —</option>
+        ${options}
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="confirmSwap()">Confirm Swap</button>
+    </div>
+  `);
+}
+
+function confirmSwap() {
+  const selectedId = parseInt(document.getElementById('swapSelect').value, 10);
+  if (!selectedId) { alert('Please choose a spool.'); return; }
+
+  const spools = loadSpools();
+  const outgoing = spools.find(s => s.id === _swapCurrentSpoolId);
+  const incoming = spools.find(s => s.id === selectedId);
+
+  if (outgoing) outgoing.status = 'Open';
+  if (incoming) { incoming.status = 'Loaded'; incoming.dateLoaded = todayISO(); }
+
+  saveSpools(spools);
+  closeModal();
+  renderAMS();
+  renderInventory();
+  renderRegisterForm();
+}
+
+// --- Add Spool ---
+function openAddSpoolModal() {
+  openModal('Add Spool', `
+    <form id="addSpoolForm" class="modal-form">
+      <div class="field-row">
+        <div class="field">
+          <label for="as-brand">Brand <span class="required">*</span></label>
+          <input type="text" id="as-brand" required placeholder="e.g. Bambu" />
+        </div>
+        <div class="field">
+          <label for="as-color">Color <span class="required">*</span></label>
+          <input type="text" id="as-color" required placeholder="e.g. Blue" />
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="as-type">Type <span class="required">*</span></label>
+          <input type="text" id="as-type" required placeholder="e.g. PLA Basic" />
+        </div>
+        <div class="field">
+          <label for="as-status">Status</label>
+          <select id="as-status" class="select-input">
+            <option value="Closed/New">Closed/New</option>
+            <option value="Open">Open</option>
+            <option value="Loaded">Loaded</option>
+            <option value="Finished">Finished</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="as-starting">Starting volume (g) <span class="required">*</span></label>
+          <input type="number" id="as-starting" required min="1" step="1" placeholder="1000" />
+        </div>
+        <div class="field">
+          <label for="as-remaining">Remaining (g) <span class="muted">defaults to starting</span></label>
+          <input type="number" id="as-remaining" min="0" step="0.01" placeholder="same as starting" />
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="as-date-loaded">Date loaded</label>
+          <input type="date" id="as-date-loaded" />
+        </div>
+        <div class="field">
+          <label for="as-date-completed">Date completed</label>
+          <input type="date" id="as-date-completed" />
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost" onclick="closeModal()">Cancel</button>
+        <button type="submit" class="btn-primary">Add Spool</button>
+      </div>
+    </form>
+  `);
+
+  document.getElementById('as-starting').addEventListener('blur', () => {
+    const rem = document.getElementById('as-remaining');
+    if (!rem.value) rem.value = document.getElementById('as-starting').value;
+  });
+
+  document.getElementById('addSpoolForm').addEventListener('submit', handleAddSpool);
+}
+
+function handleAddSpool(e) {
+  e.preventDefault();
+  const spools = loadSpools();
+  const newId = spools.length ? Math.max(...spools.map(s => s.id)) + 1 : 1;
+  const starting = parseFloat(document.getElementById('as-starting').value);
+  const remainingRaw = document.getElementById('as-remaining').value;
+
+  spools.push({
+    id: newId,
+    brand: document.getElementById('as-brand').value.trim(),
+    color: document.getElementById('as-color').value.trim(),
+    type: document.getElementById('as-type').value.trim(),
+    status: document.getElementById('as-status').value,
+    dateLoaded: document.getElementById('as-date-loaded').value || null,
+    dateCompleted: document.getElementById('as-date-completed').value || null,
+    startingVolumeG: starting,
+    remainingG: remainingRaw !== '' ? parseFloat(remainingRaw) : starting,
+    numberOfPrints: 0,
+    extrasOnShelf: 0,
+  });
+
+  saveSpools(spools);
+  closeModal();
+  renderInventory();
+  renderAMS();
+  renderRegisterForm();
+}
+
+// --- Edit Spool ---
+function openEditSpoolModal(spoolId) {
+  const spools = loadSpools();
+  const s = spools.find(sp => sp.id === spoolId);
+  if (!s) return;
+
+  const statusOpts = ['Closed/New', 'Open', 'Loaded', 'Finished']
+    .map(st => `<option value="${st}"${s.status === st ? ' selected' : ''}>${st}</option>`)
+    .join('');
+
+  openModal('Edit Spool', `
+    <form id="editSpoolForm" class="modal-form">
+      <div class="field-row">
+        <div class="field">
+          <label for="es-brand">Brand <span class="required">*</span></label>
+          <input type="text" id="es-brand" required value="${escHtml(s.brand)}" />
+        </div>
+        <div class="field">
+          <label for="es-color">Color <span class="required">*</span></label>
+          <input type="text" id="es-color" required value="${escHtml(s.color)}" />
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="es-type">Type <span class="required">*</span></label>
+          <input type="text" id="es-type" required value="${escHtml(s.type)}" />
+        </div>
+        <div class="field">
+          <label for="es-status">Status</label>
+          <select id="es-status" class="select-input">${statusOpts}</select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="es-starting">Starting volume (g) <span class="required">*</span></label>
+          <input type="number" id="es-starting" required min="1" step="1" value="${s.startingVolumeG}" />
+        </div>
+        <div class="field">
+          <label for="es-remaining">Remaining (g)</label>
+          <input type="number" id="es-remaining" step="0.01" value="${s.remainingG}" />
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="es-prints">Number of prints</label>
+          <input type="number" id="es-prints" min="0" step="1" value="${s.numberOfPrints}" />
+        </div>
+        <div class="field"></div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="es-date-loaded">Date loaded</label>
+          <input type="date" id="es-date-loaded" value="${s.dateLoaded || ''}" />
+        </div>
+        <div class="field">
+          <label for="es-date-completed">Date completed</label>
+          <input type="date" id="es-date-completed" value="${s.dateCompleted || ''}" />
+        </div>
+      </div>
+      <div class="modal-actions modal-actions--split">
+        <button type="button" class="btn-danger-ghost" onclick="openDeleteSpoolConfirm(${spoolId})">Delete Spool</button>
+        <div class="modal-actions__right">
+          <button type="button" class="btn-ghost" onclick="closeModal()">Cancel</button>
+          <button type="submit" class="btn-primary">Save Changes</button>
+        </div>
+      </div>
+    </form>
+  `);
+
+  // Auto-fill dates when status changes, but never overwrite existing values
+  document.getElementById('es-status').addEventListener('change', e => {
+    const st = e.target.value;
+    const loaded = document.getElementById('es-date-loaded');
+    const completed = document.getElementById('es-date-completed');
+    if ((st === 'Loaded' || st === 'Open') && !loaded.value) loaded.value = todayISO();
+    if (st === 'Finished' && !completed.value) completed.value = todayISO();
+  });
+
+  document.getElementById('editSpoolForm').addEventListener('submit', e => handleEditSpool(e, spoolId));
+}
+
+function handleEditSpool(e, spoolId) {
+  e.preventDefault();
+  const spools = loadSpools();
+  const s = spools.find(sp => sp.id === spoolId);
+  if (!s) { closeModal(); return; }
+
+  s.brand    = document.getElementById('es-brand').value.trim();
+  s.color    = document.getElementById('es-color').value.trim();
+  s.type     = document.getElementById('es-type').value.trim();
+  s.status   = document.getElementById('es-status').value;
+  s.startingVolumeG = parseFloat(document.getElementById('es-starting').value);
+  s.remainingG      = parseFloat(document.getElementById('es-remaining').value);
+  s.numberOfPrints  = parseInt(document.getElementById('es-prints').value, 10) || 0;
+  s.dateLoaded      = document.getElementById('es-date-loaded').value || null;
+  s.dateCompleted   = document.getElementById('es-date-completed').value || null;
+
+  saveSpools(spools);
+  closeModal();
+  renderAMS();
+  renderInventory();
+  renderRegisterForm();
+}
+
+function openDeleteSpoolConfirm(spoolId) {
+  const s = loadSpools().find(sp => sp.id === spoolId);
+  if (!s) { closeModal(); return; }
+
+  openModal('Delete Spool', `
+    <p>Permanently delete <strong>${escHtml(label(s))}</strong>?</p>
+    <p class="modal-note">Prints that used this spool will remain in the log but won't show its name.</p>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn-danger" onclick="executeDeleteSpool(${spoolId})">Delete</button>
+    </div>
+  `);
+}
+
+function executeDeleteSpool(spoolId) {
+  saveSpools(loadSpools().filter(s => s.id !== spoolId));
+  closeModal();
+  renderAMS();
+  renderInventory();
+  renderRegisterForm();
+}
+
+// --- Delete Print ---
+let _deletePrintId = null;
+
+function openDeletePrintModal(printId) {
+  _deletePrintId = printId;
+  const prints = loadPrints();
+  const spools = loadSpools();
+  const p = prints.find(pr => pr.id === printId);
+  if (!p) return;
+
+  const map = byId(spools);
+  const returnLines = p.usage.map(u => {
+    const s = map[u.spoolId];
+    return `<li>+${u.grams}g → ${s ? label(s) : 'spool ' + u.spoolId}</li>`;
+  }).join('');
+
+  openModal('Delete Print', `
+    <p>Delete <strong>${p.item}</strong> (${fmtDate(p.date)})?</p>
+    ${p.usage.length
+      ? `<p style="margin-bottom:0.25rem">Filament will be returned to:</p><ul class="return-list">${returnLines}</ul>`
+      : '<p class="modal-note">No filament usage was logged for this print.</p>'}
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn-danger" onclick="confirmDeletePrint()">Delete &amp; Return Filament</button>
+    </div>
+  `);
+}
+
+function confirmDeletePrint() {
+  const prints = loadPrints();
+  const spools = loadSpools();
+  const p = prints.find(pr => pr.id === _deletePrintId);
+  if (!p) { closeModal(); return; }
+
+  p.usage.forEach(u => {
+    const s = spools.find(sp => sp.id === u.spoolId);
+    if (s) {
+      s.remainingG = parseFloat((s.remainingG + u.grams).toFixed(2));
+      s.numberOfPrints = Math.max(0, s.numberOfPrints - 1);
+    }
+  });
+
+  saveSpools(spools);
+  savePrints(prints.filter(pr => pr.id !== _deletePrintId));
+  closeModal();
+  renderAMS();
+  renderInventory();
+  renderPrints();
+  renderRegisterForm();
+}
+
+// --- Stats ---
+function getMondayKey(dateStr) {
+  const d = new Date(dateStr + 'T00:00');
+  const dow = d.getDay();
+  d.setDate(d.getDate() + (dow === 0 ? -6 : 1 - dow));
+  return d.toISOString().slice(0, 10);
+}
+
+function statCard(lbl, value) {
+  return `<div class="card stat-card"><div class="stat-value">${value}</div><div class="stat-label">${lbl}</div></div>`;
+}
+
+function horizontalBars(dataObj) {
+  const entries = Object.entries(dataObj).sort((a, b) => b[1] - a[1]);
+  if (!entries.length) return '<p class="muted" style="font-size:0.85rem;margin:0">No data yet.</p>';
+  const max = entries[0][1] || 1;
+  return entries.map(([name, grams]) => `
+    <div class="hbar-row">
+      <span class="hbar-label">${escHtml(name)}</span>
+      <div class="hbar-track"><div class="hbar-fill" style="width:${(grams / max * 100).toFixed(1)}%"></div></div>
+      <span class="hbar-value">${grams.toFixed(1)}g</span>
+    </div>
+  `).join('');
+}
+
+function weeklyBars(weeklyData) {
+  const weeks = Object.keys(weeklyData).sort();
+  if (!weeks.length) return '<p class="muted" style="font-size:0.85rem;margin:0">No prints yet.</p>';
+  const maxG = Math.max(...weeks.map(w => weeklyData[w].grams)) || 1;
+  return `<div class="vbar-chart">${weeks.map(w => {
+    const { grams, count } = weeklyData[w];
+    const h = (grams / maxG * 100).toFixed(1);
+    const wkLabel = new Date(w + 'T00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    return `
+      <div class="vbar-col">
+        <div class="vbar-meta">${count} print${count !== 1 ? 's' : ''}</div>
+        <div class="vbar-track-wrap"><div class="vbar-fill" style="height:${h}%"></div></div>
+        <div class="vbar-grams">${grams.toFixed(0)}g</div>
+        <div class="vbar-label">${wkLabel}</div>
+      </div>
+    `;
+  }).join('')}</div>`;
+}
+
+function renderStats() {
+  const prints = loadPrints();
+  const spools = loadSpools();
+  const map = byId(spools);
+
+  // Aggregate usage across all prints
+  let totalGrams = 0;
+  let totalSavings = 0;
+  const gramsBySpoolId = {};
+  prints.forEach(p => {
+    totalSavings += p.savingsUSD || 0;
+    p.usage.forEach(u => {
+      totalGrams += u.grams;
+      gramsBySpoolId[u.spoolId] = (gramsBySpoolId[u.spoolId] || 0) + u.grams;
+    });
+  });
+
+  // Roll up by brand and material type
+  const gramsByBrand = {};
+  const gramsByType  = {};
+  Object.entries(gramsBySpoolId).forEach(([id, g]) => {
+    const s = map[id];
+    const brand = s ? s.brand : 'Unknown';
+    const type  = s ? s.type  : 'Unknown';
+    gramsByBrand[brand] = (gramsByBrand[brand] || 0) + g;
+    gramsByType[type]   = (gramsByType[type]   || 0) + g;
+  });
+
+  // Remaining filament across active spools (floor at 0 — ignore negative)
+  const totalRemaining = spools
+    .filter(s => s.status !== 'Finished')
+    .reduce((sum, s) => sum + Math.max(0, s.remainingG), 0);
+
+  // Weekly print activity
+  const weekly = {};
+  prints.forEach(p => {
+    const k = getMondayKey(p.date);
+    if (!weekly[k]) weekly[k] = { grams: 0, count: 0 };
+    p.usage.forEach(u => { weekly[k].grams += u.grams; });
+    weekly[k].count++;
+  });
+
+  document.getElementById('statsContent').innerHTML = `
+    <div class="stats-grid">
+      ${statCard('Prints Logged', prints.length)}
+      ${statCard('Filament Used', totalGrams.toFixed(1) + 'g')}
+      ${statCard('Retail Value Saved', '$' + totalSavings.toFixed(2))}
+      ${statCard('Remaining (active spools)', totalRemaining.toFixed(0) + 'g')}
+    </div>
+    <div class="stats-row">
+      <div class="card">
+        <h3 class="stats-section-title">Grams Used by Brand</h3>
+        ${horizontalBars(gramsByBrand)}
+      </div>
+      <div class="card">
+        <h3 class="stats-section-title">Grams Used by Material</h3>
+        ${horizontalBars(gramsByType)}
+      </div>
+    </div>
+    <div class="card">
+      <h3 class="stats-section-title">Weekly Activity</h3>
+      ${weeklyBars(weekly)}
+    </div>
+  `;
+}
+
+// --- Register Print ---
+function renderRegisterForm() {
+  const spools = loadSpools();
+  const statusOrder = { 'Loaded': 0, 'Open': 1, 'Closed/New': 2 };
+  const active = spools
+    .filter(s => s.status !== 'Finished')
+    .sort((a, b) => (statusOrder[a.status] ?? 3) - (statusOrder[b.status] ?? 3));
+
+  const container = document.getElementById('spoolChecklist');
+  container.innerHTML = '';
+
+  let lastGroup = null;
+  active.forEach(s => {
+    const group = s.status === 'Loaded' ? 'In AMS' : 'Shelf';
+    if (group !== lastGroup) {
+      const sep = document.createElement('div');
+      sep.className = 'checklist-group';
+      sep.textContent = group;
+      container.appendChild(sep);
+      lastGroup = group;
+    }
+
+    const row = document.createElement('label');
+    row.className = 'spool-check-row';
+    row.innerHTML = `
+      <input type="checkbox" class="spool-cb" data-spool-id="${s.id}">
+      <span class="spool-label">${label(s)} <span class="muted">(${fmtG(s.remainingG)} left)</span></span>
+      <input type="number" class="grams-input" disabled placeholder="g" step="0.1" min="0.1">
+    `;
+    container.appendChild(row);
+  });
+
+  // Enable grams input when spool is checked; disable + clear when unchecked
+  container.querySelectorAll('.spool-cb').forEach(cb => {
+    cb.addEventListener('change', () => {
+      const gi = cb.closest('.spool-check-row').querySelector('.grams-input');
+      gi.disabled = !cb.checked;
+      if (!cb.checked) gi.value = '';
+      else gi.focus();
+    });
+  });
+}
+
+function handleRegisterSubmit(e) {
+  e.preventDefault();
+  const itemName = document.getElementById('itemName').value.trim();
+  const savingsRaw = document.getElementById('savingsInput').value;
+  const savings = savingsRaw !== '' ? parseFloat(savingsRaw) : null;
+
+  // Validate: any checked spool must have grams > 0
+  let invalid = false;
+  document.querySelectorAll('.spool-cb:checked').forEach(cb => {
+    const gi = cb.closest('.spool-check-row').querySelector('.grams-input');
+    if (!gi.value || parseFloat(gi.value) <= 0) {
+      gi.classList.add('input-error');
+      invalid = true;
+    } else {
+      gi.classList.remove('input-error');
+    }
+  });
+  if (invalid) { alert('Enter grams for every checked filament.'); return; }
+
+  // Build usage array
+  const usage = [];
+  document.querySelectorAll('.spool-cb:checked').forEach(cb => {
+    usage.push({ spoolId: parseInt(cb.dataset.spoolId, 10), grams: parseFloat(cb.closest('.spool-check-row').querySelector('.grams-input').value) });
+  });
+
+  // Save new print
+  const prints = loadPrints();
+  const newId = prints.length ? Math.max(...prints.map(p => p.id)) + 1 : 1;
+  prints.push({ id: newId, date: todayISO(), item: itemName, savingsUSD: savings, usage });
+  savePrints(prints);
+
+  // Update spool remaining + print count
+  const spools = loadSpools();
+  usage.forEach(u => {
+    const s = spools.find(sp => sp.id === u.spoolId);
+    if (s) {
+      s.remainingG = parseFloat((s.remainingG - u.grams).toFixed(2));
+      s.numberOfPrints++;
+    }
+  });
+  saveSpools(spools);
+
+  // Re-render all views so they reflect the new data
+  renderAMS();
+  renderInventory();
+  renderPrints();
+  renderRegisterForm();
+
+  // Reset form and show confirmation (with warning if any spool ran out)
+  document.getElementById('registerForm').reset();
+  const spoolsAfter = loadSpools();
+  const exhausted = usage
+    .map(u => spoolsAfter.find(sp => sp.id === u.spoolId))
+    .filter(s => s && s.status !== 'Finished' && s.remainingG <= 0);
+
+  const msg = document.getElementById('successMsg');
+  if (exhausted.length) {
+    const names = exhausted.map(label).join(', ');
+    msg.textContent = `Print logged. ⚠ ${names} ${exhausted.length > 1 ? 'are' : 'is'} at 0g or below — open Inventory to mark ${exhausted.length > 1 ? 'them' : 'it'} Finished.`;
+    msg.classList.add('success-msg--warn');
+  } else {
+    msg.textContent = 'Print logged!';
+    msg.classList.remove('success-msg--warn');
+  }
+  msg.classList.remove('hidden');
+  setTimeout(() => msg.classList.add('hidden'), 6000);
+}
+
+// --- Init ---
+document.getElementById('todayDate').textContent = new Date().toLocaleDateString(undefined, {
+  weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+});
+
+seedIfNeeded();
+renderAMS();
+renderInventory();
+renderPrints();
+renderStats();
+renderRegisterForm();
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    switchTab(btn.dataset.tab);
+    if (btn.dataset.tab === 'stats') renderStats();
+  });
+});
+
+document.getElementById('registerForm').addEventListener('submit', handleRegisterSubmit);
+document.getElementById('addSpoolBtn').addEventListener('click', openAddSpoolModal);
+document.getElementById('exportBtn').addEventListener('click', exportData);
+document.getElementById('importFile').addEventListener('change', e => {
+  handleImportFile(e.target.files[0]);
+  e.target.value = ''; // reset so the same file can be re-imported if needed
+});
+
+// Inventory edit buttons (delegated)
+document.querySelector('#inventoryTable tbody').addEventListener('click', e => {
+  const btn = e.target.closest('.btn-edit');
+  if (btn) openEditSpoolModal(parseInt(btn.dataset.spoolId, 10));
+});
+
+// Print log delete buttons (delegated to tbody since rows are re-rendered)
+document.querySelector('#printsTable tbody').addEventListener('click', e => {
+  const btn = e.target.closest('.btn-del');
+  if (btn) openDeletePrintModal(parseInt(btn.dataset.printId, 10));
+});
+
+// Modal: close on ✕ button, click outside the box, or Escape key
+document.getElementById('modalClose').addEventListener('click', closeModal);
+document.getElementById('modal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeModal();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+console.log('Filament Dashboard loaded.', { spools: loadSpools().length, prints: loadPrints().length });
