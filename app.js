@@ -119,17 +119,66 @@ function renderInventory() {
 }
 
 // --- Print Log view ---
+// Sort + search state for the Print Log table
+let _printSortKey = 'date';
+let _printSortDir = 'desc';
+let _printSearch  = '';
+
+const PRINT_SORTERS = {
+  date:    (a, b) => (a.date || '').localeCompare(b.date || ''),
+  item:    (a, b) => a.item.toLowerCase().localeCompare(b.item.toLowerCase()),
+  savings: (a, b) => (a.savingsUSD || 0) - (b.savingsUSD || 0),
+  usage:   (a, b) => totalGrams(a) - totalGrams(b),
+};
+
+function totalGrams(p) { return p.usage.reduce((sum, u) => sum + u.grams, 0); }
+
 function renderPrints() {
   const prints = loadPrints();
   const spools = loadSpools();
   const map = byId(spools);
   const totalSavings = prints.reduce((sum, p) => sum + (p.savingsUSD || 0), 0);
-  document.getElementById('printsSummary').textContent =
-    `(${prints.length} prints · $${totalSavings.toFixed(2)} retail value saved)`;
+
+  // Filter by search query (matches item name or any used spool's label)
+  const q = _printSearch.trim().toLowerCase();
+  const filtered = q ? prints.filter(p => {
+    if (p.item.toLowerCase().includes(q)) return true;
+    return p.usage.some(u => {
+      const s = map[u.spoolId];
+      return s && label(s).toLowerCase().includes(q);
+    });
+  }) : prints.slice();
+
+  // Sort, with id as a stable tiebreaker
+  const sorter = PRINT_SORTERS[_printSortKey] || PRINT_SORTERS.date;
+  filtered.sort((a, b) => sorter(a, b) || a.id - b.id);
+  if (_printSortDir === 'desc') filtered.reverse();
+
+  // Summary line — show filter context when search is active
+  const summary = q
+    ? `(${filtered.length} of ${prints.length} prints matching "${escHtml(_printSearch.trim())}" · $${totalSavings.toFixed(2)} retail value saved)`
+    : `(${prints.length} prints · $${totalSavings.toFixed(2)} retail value saved)`;
+  document.getElementById('printsSummary').innerHTML = summary;
+
+  // Update sort-arrow indicators on the headers
+  document.querySelectorAll('#printsTable .th-sort').forEach(th => {
+    const active = th.dataset.sortKey === _printSortKey;
+    th.classList.toggle('sort-active', active);
+    th.querySelector('.sort-arrow').textContent = active ? (_printSortDir === 'asc' ? '▲' : '▼') : '';
+  });
 
   const tbody = document.querySelector('#printsTable tbody');
   tbody.innerHTML = '';
-  [...prints].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).forEach(p => {
+
+  if (!filtered.length) {
+    const tr = document.createElement('tr');
+    tr.className = 'empty-row';
+    tr.innerHTML = `<td colspan="5">${q ? 'No prints match your search.' : 'No prints logged yet.'}</td>`;
+    tbody.appendChild(tr);
+    return;
+  }
+
+  filtered.forEach(p => {
     const usage = p.usage.length
       ? p.usage.map(u => {
           const s = map[u.spoolId];
@@ -139,10 +188,15 @@ function renderPrints() {
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td>${fmtDate(p.date)}</td>
-      <td>${p.item}</td>
+      <td>${escHtml(p.item)}</td>
       <td class="num">${p.savingsUSD != null ? '$' + (+p.savingsUSD).toFixed(2) : '—'}</td>
       <td>${usage}</td>
-      <td class="action-col"><button class="btn-del" data-print-id="${p.id}" title="Delete print and return filament">✕</button></td>
+      <td class="action-col action-col--wide">
+        <div class="row-actions">
+          <button class="btn-edit" data-print-id="${p.id}" title="Edit print">Edit</button>
+          <button class="btn-del" data-print-id="${p.id}" title="Delete print and return filament">✕</button>
+        </div>
+      </td>
     `;
     tbody.appendChild(tr);
   });
@@ -509,6 +563,154 @@ function executeDeleteSpool(spoolId) {
   renderRegisterForm();
 }
 
+// --- Edit Print ---
+function openEditPrintModal(printId) {
+  const prints = loadPrints();
+  const spools = loadSpools();
+  const p = prints.find(pr => pr.id === printId);
+  if (!p) return;
+
+  const map = byId(spools);
+
+  // Existing usage as a quick lookup: spoolId -> grams
+  const usageById = {};
+  p.usage.forEach(u => { usageById[u.spoolId] = u.grams; });
+
+  // Spools to show in the checklist: active spools + any spool currently in this
+  // print's usage (so Finished spools used historically still appear).
+  const statusOrder = { 'Loaded': 0, 'Open': 1, 'Closed/New': 2, 'Finished': 3 };
+  const includeIds = new Set(p.usage.map(u => u.spoolId));
+  const choices = spools
+    .filter(s => s.status !== 'Finished' || includeIds.has(s.id))
+    .sort((a, b) => (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9));
+
+  // Build the checklist grouped by AMS / Shelf / Finished
+  let checklistHtml = '';
+  let lastGroup = null;
+  choices.forEach(s => {
+    let group;
+    if (s.status === 'Loaded') group = 'In AMS';
+    else if (s.status === 'Finished') group = 'Finished (historical)';
+    else group = 'Shelf';
+    if (group !== lastGroup) {
+      checklistHtml += `<div class="checklist-group">${group}</div>`;
+      lastGroup = group;
+    }
+    const checked = includeIds.has(s.id);
+    const grams = checked ? usageById[s.id] : '';
+    checklistHtml += `
+      <label class="spool-check-row">
+        <input type="checkbox" class="spool-cb ep-spool-cb" data-spool-id="${s.id}"${checked ? ' checked' : ''}>
+        <span class="spool-label">${escHtml(label(s))} <span class="muted">(${fmtG(s.remainingG)} left)</span></span>
+        <input type="number" class="grams-input" step="0.1" min="0.1" value="${grams}"${checked ? '' : ' disabled'} placeholder="g">
+      </label>
+    `;
+  });
+
+  if (!checklistHtml) {
+    checklistHtml = '<p class="muted" style="padding:0.75rem">No spools available.</p>';
+  }
+
+  openModal('Edit Print', `
+    <form id="editPrintForm" class="modal-form">
+      <div class="field-row">
+        <div class="field">
+          <label for="ep-date">Date <span class="required">*</span></label>
+          <input type="date" id="ep-date" required value="${p.date || ''}" />
+        </div>
+        <div class="field">
+          <label for="ep-savings">Retail value saved <span class="muted">($)</span></label>
+          <input type="number" id="ep-savings" step="0.01" min="0" value="${p.savingsUSD != null ? p.savingsUSD : ''}" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="ep-item">Item name <span class="required">*</span></label>
+        <input type="text" id="ep-item" required value="${escHtml(p.item)}" />
+      </div>
+      <div class="field">
+        <label>Filaments used</label>
+        <div class="spool-checklist" id="ep-checklist">${checklistHtml}</div>
+      </div>
+      <div class="modal-actions modal-actions--split">
+        <button type="button" class="btn-danger-ghost" onclick="openDeletePrintModal(${printId})">Delete Print</button>
+        <div class="modal-actions__right">
+          <button type="button" class="btn-ghost" onclick="closeModal()">Cancel</button>
+          <button type="submit" class="btn-primary">Save Changes</button>
+        </div>
+      </div>
+    </form>
+  `);
+
+  // Toggle grams input enabled state with the checkbox
+  document.getElementById('ep-checklist').querySelectorAll('.ep-spool-cb').forEach(cb => {
+    cb.addEventListener('change', () => {
+      const gi = cb.closest('.spool-check-row').querySelector('.grams-input');
+      gi.disabled = !cb.checked;
+      if (!cb.checked) { gi.value = ''; gi.classList.remove('input-error'); }
+      else gi.focus();
+    });
+  });
+
+  document.getElementById('editPrintForm').addEventListener('submit', e => handleEditPrint(e, printId));
+}
+
+function handleEditPrint(e, printId) {
+  e.preventDefault();
+  const prints = loadPrints();
+  const spools = loadSpools();
+  const p = prints.find(pr => pr.id === printId);
+  if (!p) { closeModal(); return; }
+
+  // Validate every checked spool has grams > 0
+  let invalid = false;
+  const newUsage = [];
+  document.querySelectorAll('#ep-checklist .ep-spool-cb:checked').forEach(cb => {
+    const gi = cb.closest('.spool-check-row').querySelector('.grams-input');
+    const g = parseFloat(gi.value);
+    if (!gi.value || isNaN(g) || g <= 0) {
+      gi.classList.add('input-error');
+      invalid = true;
+    } else {
+      gi.classList.remove('input-error');
+      newUsage.push({ spoolId: parseInt(cb.dataset.spoolId, 10), grams: g });
+    }
+  });
+  if (invalid) { alert('Enter grams for every checked filament.'); return; }
+
+  // 1. Revert old usage on spools (add grams back, decrement print count)
+  p.usage.forEach(u => {
+    const s = spools.find(sp => sp.id === u.spoolId);
+    if (s) {
+      s.remainingG = parseFloat((s.remainingG + u.grams).toFixed(2));
+      s.numberOfPrints = Math.max(0, s.numberOfPrints - 1);
+    }
+  });
+
+  // 2. Apply new usage (subtract grams, increment print count)
+  newUsage.forEach(u => {
+    const s = spools.find(sp => sp.id === u.spoolId);
+    if (s) {
+      s.remainingG = parseFloat((s.remainingG - u.grams).toFixed(2));
+      s.numberOfPrints++;
+    }
+  });
+
+  // 3. Update print record
+  p.date = document.getElementById('ep-date').value || p.date;
+  p.item = document.getElementById('ep-item').value.trim();
+  const savingsRaw = document.getElementById('ep-savings').value;
+  p.savingsUSD = savingsRaw !== '' ? parseFloat(savingsRaw) : null;
+  p.usage = newUsage;
+
+  saveSpools(spools);
+  savePrints(prints);
+  closeModal();
+  renderAMS();
+  renderInventory();
+  renderPrints();
+  renderRegisterForm();
+}
+
 // --- Delete Print ---
 let _deletePrintId = null;
 
@@ -814,10 +1016,43 @@ document.querySelector('#inventoryTable tbody').addEventListener('click', e => {
   if (btn) openEditSpoolModal(parseInt(btn.dataset.spoolId, 10));
 });
 
-// Print log delete buttons (delegated to tbody since rows are re-rendered)
+// Print log row buttons — Edit + Delete (delegated, rows re-render on change)
 document.querySelector('#printsTable tbody').addEventListener('click', e => {
-  const btn = e.target.closest('.btn-del');
-  if (btn) openDeletePrintModal(parseInt(btn.dataset.printId, 10));
+  const editBtn = e.target.closest('.btn-edit');
+  if (editBtn) { openEditPrintModal(parseInt(editBtn.dataset.printId, 10)); return; }
+  const delBtn = e.target.closest('.btn-del');
+  if (delBtn) openDeletePrintModal(parseInt(delBtn.dataset.printId, 10));
+});
+
+// Print log search box (live filter)
+const printsSearchEl = document.getElementById('printsSearch');
+const printsSearchClearEl = document.getElementById('printsSearchClear');
+printsSearchEl.addEventListener('input', e => {
+  _printSearch = e.target.value;
+  printsSearchClearEl.classList.toggle('hidden', !_printSearch);
+  renderPrints();
+});
+printsSearchClearEl.addEventListener('click', () => {
+  _printSearch = '';
+  printsSearchEl.value = '';
+  printsSearchClearEl.classList.add('hidden');
+  renderPrints();
+  printsSearchEl.focus();
+});
+
+// Print log sortable headers — click to sort, click active column again to flip direction
+document.querySelectorAll('#printsTable .th-sort').forEach(th => {
+  th.addEventListener('click', () => {
+    const key = th.dataset.sortKey;
+    if (_printSortKey === key) {
+      _printSortDir = _printSortDir === 'asc' ? 'desc' : 'asc';
+    } else {
+      _printSortKey = key;
+      // Sensible defaults: text columns ascend, numeric/date columns descend first
+      _printSortDir = (key === 'item') ? 'asc' : 'desc';
+    }
+    renderPrints();
+  });
 });
 
 // Modal: close on ✕ button, click outside the box, or Escape key
