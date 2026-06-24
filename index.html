@@ -47,19 +47,19 @@
           <button class="btn-secondary" id="addSpoolBtn">+ Add Spool</button>
         </div>
         <div class="table-wrap">
-          <table class="data-table" id="inventoryTable">
+          <table class="data-table data-table--sortable" id="inventoryTable">
             <thead>
               <tr>
-                <th>#</th>
-                <th>Brand</th>
-                <th>Color</th>
-                <th>Type</th>
-                <th>Status</th>
-                <th>Loaded</th>
-                <th>Completed</th>
-                <th class="num">Start (g)</th>
-                <th class="num">Remaining (g)</th>
-                <th class="num">Prints</th>
+                <th class="th-sort" data-sort-key="id">#<span class="sort-arrow"></span></th>
+                <th class="th-sort" data-sort-key="brand">Brand<span class="sort-arrow"></span></th>
+                <th class="th-sort" data-sort-key="color">Color<span class="sort-arrow"></span></th>
+                <th class="th-sort" data-sort-key="type">Type<span class="sort-arrow"></span></th>
+                <th class="th-sort" data-sort-key="status">Status<span class="sort-arrow"></span></th>
+                <th class="th-sort" data-sort-key="loaded">Loaded<span class="sort-arrow"></span></th>
+                <th class="th-sort" data-sort-key="completed">Completed<span class="sort-arrow"></span></th>
+                <th class="th-sort num" data-sort-key="start">Start (g)<span class="sort-arrow"></span></th>
+                <th class="th-sort num" data-sort-key="remaining">Remaining (g)<span class="sort-arrow"></span></th>
+                <th class="th-sort num" data-sort-key="prints">Prints<span class="sort-arrow"></span></th>
                 <th class="action-col"></th>
               </tr>
             </thead>

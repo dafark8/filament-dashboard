@@ -96,13 +96,50 @@ function renderAMS() {
 }
 
 // --- Inventory view ---
+// Sort state for the Inventory table. Default mirrors the prior implicit ordering:
+// Loaded → Open → Closed/New → Finished, with newer loaded dates first inside each group.
+let _invSortKey = 'status';
+let _invSortDir = 'asc';
+
+const INV_STATUS_ORDER = { 'Loaded': 0, 'Open': 1, 'Closed/New': 2, 'Finished': 3 };
+
+const INV_SORTERS = {
+  id:        (a, b) => a.id - b.id,
+  brand:     (a, b) => (a.brand || '').toLowerCase().localeCompare((b.brand || '').toLowerCase()),
+  color:     (a, b) => (a.color || '').toLowerCase().localeCompare((b.color || '').toLowerCase()),
+  type:      (a, b) => (a.type  || '').toLowerCase().localeCompare((b.type  || '').toLowerCase()),
+  status:    (a, b) => {
+    const order = (INV_STATUS_ORDER[a.status] ?? 9) - (INV_STATUS_ORDER[b.status] ?? 9);
+    // Tie-break inside a status group by Loaded date, newest first
+    return order || (b.dateLoaded || '').localeCompare(a.dateLoaded || '');
+  },
+  loaded:    (a, b) => (a.dateLoaded || '').localeCompare(b.dateLoaded || ''),
+  completed: (a, b) => (a.dateCompleted || '').localeCompare(b.dateCompleted || ''),
+  start:     (a, b) => (a.startingVolumeG || 0) - (b.startingVolumeG || 0),
+  remaining: (a, b) => (a.remainingG || 0) - (b.remainingG || 0),
+  prints:    (a, b) => (a.numberOfPrints || 0) - (b.numberOfPrints || 0),
+};
+
 function renderInventory() {
   const spools = loadSpools();
   const active = spools.filter(s => s.status !== 'Finished').length;
   document.getElementById('inventorySummary').textContent = `(${spools.length} total, ${active} active)`;
+
+  // Sort, with id as a stable tiebreaker
+  const sorter = INV_SORTERS[_invSortKey] || INV_SORTERS.status;
+  const sorted = spools.slice().sort((a, b) => sorter(a, b) || a.id - b.id);
+  if (_invSortDir === 'desc') sorted.reverse();
+
+  // Update sort-arrow indicators on the headers
+  document.querySelectorAll('#inventoryTable .th-sort').forEach(th => {
+    const active = th.dataset.sortKey === _invSortKey;
+    th.classList.toggle('sort-active', active);
+    th.querySelector('.sort-arrow').textContent = active ? (_invSortDir === 'asc' ? '▲' : '▼') : '';
+  });
+
   const tbody = document.querySelector('#inventoryTable tbody');
   tbody.innerHTML = '';
-  spools.forEach(s => {
+  sorted.forEach(s => {
     const tr = document.createElement('tr');
     if (s.status === 'Finished') tr.classList.add('row--finished');
     tr.innerHTML = `
@@ -1052,6 +1089,22 @@ document.querySelectorAll('#printsTable .th-sort').forEach(th => {
       _printSortDir = (key === 'item') ? 'asc' : 'desc';
     }
     renderPrints();
+  });
+});
+
+// Inventory sortable headers — click to sort, click active column again to flip direction
+const INV_TEXT_KEYS = new Set(['brand', 'color', 'type', 'status']);
+document.querySelectorAll('#inventoryTable .th-sort').forEach(th => {
+  th.addEventListener('click', () => {
+    const key = th.dataset.sortKey;
+    if (_invSortKey === key) {
+      _invSortDir = _invSortDir === 'asc' ? 'desc' : 'asc';
+    } else {
+      _invSortKey = key;
+      // Text/status columns ascend first; numeric and date columns descend first (most recent / largest on top)
+      _invSortDir = INV_TEXT_KEYS.has(key) ? 'asc' : 'desc';
+    }
+    renderInventory();
   });
 });
 
