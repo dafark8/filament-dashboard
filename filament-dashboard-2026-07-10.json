@@ -1,0 +1,1044 @@
+{
+  "exportedAt": "2026-07-10T16:18:39.523Z",
+  "spools": [
+    {
+      "id": 1,
+      "brand": "Bambu",
+      "color": "Green",
+      "type": "PLA Basic",
+      "status": "Finished",
+      "dateLoaded": "2026-05-16",
+      "dateCompleted": "2026-06-26",
+      "startingVolumeG": 325,
+      "remainingG": 35.42,
+      "numberOfPrints": 8,
+      "extrasOnShelf": 1
+    },
+    {
+      "id": 2,
+      "brand": "Inland",
+      "color": "Dark Green",
+      "type": "PLA+",
+      "status": "Finished",
+      "dateLoaded": "2026-05-30",
+      "dateCompleted": "2026-06-07",
+      "startingVolumeG": 1000,
+      "remainingG": -42.92,
+      "numberOfPrints": 11,
+      "extrasOnShelf": 0
+    },
+    {
+      "id": 3,
+      "brand": "Bambu",
+      "color": "White",
+      "type": "PLA Basic",
+      "status": "Loaded",
+      "dateLoaded": "2026-05-29",
+      "dateCompleted": null,
+      "startingVolumeG": 1000,
+      "remainingG": 81.3,
+      "numberOfPrints": 15,
+      "extrasOnShelf": 0
+    },
+    {
+      "id": 4,
+      "brand": "Bambu",
+      "color": "Black",
+      "type": "PLA Basic",
+      "status": "Finished",
+      "dateLoaded": "2026-06-17",
+      "dateCompleted": "2026-06-27",
+      "startingVolumeG": 1000,
+      "remainingG": -87.4,
+      "numberOfPrints": 10,
+      "extrasOnShelf": 0
+    },
+    {
+      "id": 5,
+      "brand": "Bambu",
+      "color": "Grey",
+      "type": "PLA Basic",
+      "status": "Finished",
+      "dateLoaded": "2026-06-04",
+      "dateCompleted": "2026-07-04",
+      "startingVolumeG": 1000,
+      "remainingG": -144.7,
+      "numberOfPrints": 16,
+      "extrasOnShelf": 0
+    },
+    {
+      "id": 10,
+      "brand": "Bambu",
+      "color": "White",
+      "type": "PLA Support",
+      "status": "Open",
+      "dateLoaded": "2026-05-30",
+      "dateCompleted": null,
+      "startingVolumeG": 250,
+      "remainingG": 127.02,
+      "numberOfPrints": 1,
+      "extrasOnShelf": 0
+    },
+    {
+      "id": 11,
+      "brand": "Inland",
+      "color": "Grey",
+      "type": "PLA+",
+      "status": "Finished",
+      "dateLoaded": "2026-05-16",
+      "dateCompleted": "2026-05-24",
+      "startingVolumeG": 1000,
+      "remainingG": -2.99,
+      "numberOfPrints": 14,
+      "extrasOnShelf": 0
+    },
+    {
+      "id": 12,
+      "brand": "Bambu",
+      "color": "Orange",
+      "type": "PLA Basic",
+      "status": "Finished",
+      "dateLoaded": "2026-05-16",
+      "dateCompleted": "2026-05-29",
+      "startingVolumeG": 325,
+      "remainingG": -16.44,
+      "numberOfPrints": 7,
+      "extrasOnShelf": 0
+    },
+    {
+      "id": 13,
+      "brand": "Ender",
+      "color": "White",
+      "type": "PLA",
+      "status": "Closed/New",
+      "dateLoaded": null,
+      "dateCompleted": null,
+      "startingVolumeG": 1000,
+      "remainingG": 1000,
+      "numberOfPrints": 0,
+      "extrasOnShelf": 0
+    },
+    {
+      "id": 14,
+      "brand": "Ender",
+      "color": "Black",
+      "type": "PLA",
+      "status": "Closed/New",
+      "dateLoaded": null,
+      "dateCompleted": null,
+      "startingVolumeG": 1000,
+      "remainingG": 1000,
+      "numberOfPrints": 0,
+      "extrasOnShelf": 0
+    },
+    {
+      "id": 15,
+      "brand": "Ender",
+      "color": "Blue",
+      "type": "PLA",
+      "status": "Closed/New",
+      "dateLoaded": null,
+      "dateCompleted": null,
+      "startingVolumeG": 1000,
+      "remainingG": 1000,
+      "numberOfPrints": 0,
+      "extrasOnShelf": 0
+    },
+    {
+      "id": 16,
+      "brand": "Ender",
+      "color": "Red",
+      "type": "PLA",
+      "status": "Closed/New",
+      "dateLoaded": null,
+      "dateCompleted": null,
+      "startingVolumeG": 1000,
+      "remainingG": 1000,
+      "numberOfPrints": 0,
+      "extrasOnShelf": 0
+    },
+    {
+      "id": 17,
+      "brand": "Ender",
+      "color": "Rainbow-Green",
+      "type": "PLA",
+      "status": "Closed/New",
+      "dateLoaded": null,
+      "dateCompleted": null,
+      "startingVolumeG": 1000,
+      "remainingG": 1000,
+      "numberOfPrints": 0,
+      "extrasOnShelf": 0
+    },
+    {
+      "id": 18,
+      "brand": "Ender",
+      "color": "Rainbow-Purple",
+      "type": "PLA",
+      "status": "Closed/New",
+      "dateLoaded": null,
+      "dateCompleted": null,
+      "startingVolumeG": 1000,
+      "remainingG": 1000,
+      "numberOfPrints": 0,
+      "extrasOnShelf": 0
+    }
+  ],
+  "prints": [
+    {
+      "id": 1,
+      "date": "2026-05-16",
+      "item": "Benchy",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 1,
+          "grams": 11.6
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "date": "2026-05-16",
+      "item": "Scraper",
+      "savingsUSD": 2,
+      "usage": [
+        {
+          "spoolId": 12,
+          "grams": 2.45
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "date": "2026-05-16",
+      "item": "Spool Holder",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 12,
+          "grams": 5.14
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "date": "2026-05-16",
+      "item": "Spool Holder",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 12,
+          "grams": 5.14
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "date": "2026-05-16",
+      "item": "Poop Chute",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 11,
+          "grams": 120.85
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "date": "2026-05-17",
+      "item": "Riser and Calibration Test",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 12,
+          "grams": 177.93
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "date": "2026-05-17",
+      "item": "Napkin Holder",
+      "savingsUSD": 10,
+      "usage": [
+        {
+          "spoolId": 10,
+          "grams": 121.98
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "date": "2026-05-19",
+      "item": "Dessicate Holders and Lid",
+      "savingsUSD": null,
+      "usage": []
+    },
+    {
+      "id": 9,
+      "date": "2026-05-19",
+      "item": "Sample Swatches",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 1,
+          "grams": 3.92
+        },
+        {
+          "spoolId": 11,
+          "grams": 3.92
+        },
+        {
+          "spoolId": 12,
+          "grams": 3.92
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "date": "2026-05-19",
+      "item": "Brio Lego Train Cars x3",
+      "savingsUSD": 15,
+      "usage": [
+        {
+          "spoolId": 1,
+          "grams": 31.63
+        },
+        {
+          "spoolId": 12,
+          "grams": 11.09
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "date": "2026-05-20",
+      "item": "Gridfinity Baseplate 1/4",
+      "savingsUSD": 2,
+      "usage": [
+        {
+          "spoolId": 11,
+          "grams": 25.29
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "date": "2026-05-20",
+      "item": "Gridfinity Baseplate 2/4",
+      "savingsUSD": 2,
+      "usage": [
+        {
+          "spoolId": 11,
+          "grams": 25.29
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "date": "2026-05-20",
+      "item": "Gridfinity Baseplate 3/4",
+      "savingsUSD": 2,
+      "usage": [
+        {
+          "spoolId": 11,
+          "grams": 25.29
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "date": "2026-05-20",
+      "item": "Gridfinity Baseplate 4/4",
+      "savingsUSD": 2,
+      "usage": [
+        {
+          "spoolId": 11,
+          "grams": 25.29
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "date": "2026-05-20",
+      "item": "Gridfinity 2*7",
+      "savingsUSD": 5,
+      "usage": [
+        {
+          "spoolId": 11,
+          "grams": 195.14
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "date": "2026-05-20",
+      "item": "Gridfinity 4*4*10",
+      "savingsUSD": 5,
+      "usage": [
+        {
+          "spoolId": 11,
+          "grams": 148.4
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "date": "2026-05-21",
+      "item": "Assorted Items: Color Swatch, Cord Holder, Cord Pull, SIM Cover",
+      "savingsUSD": 5,
+      "usage": [
+        {
+          "spoolId": 2,
+          "grams": 17.81
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "date": "2026-05-21",
+      "item": "P1S Accessory Tool Organizer",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 2,
+          "grams": 135.76
+        },
+        {
+          "spoolId": 11,
+          "grams": 72.11
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "date": "2026-05-22",
+      "item": "Gridfinity 4*6*10",
+      "savingsUSD": 5,
+      "usage": [
+        {
+          "spoolId": 11,
+          "grams": 165
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "date": "2026-05-23",
+      "item": "Spool Weight",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 2,
+          "grams": 60
+        },
+        {
+          "spoolId": 11,
+          "grams": 60
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "date": "2026-05-23",
+      "item": "Lightning and Mater Cutters",
+      "savingsUSD": 10,
+      "usage": [
+        {
+          "spoolId": 11,
+          "grams": 40.87
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "date": "2026-05-24",
+      "item": "Google Home Mount",
+      "savingsUSD": 10,
+      "usage": [
+        {
+          "spoolId": 11,
+          "grams": 50
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "date": "2026-05-24",
+      "item": "Google Mesh Stand",
+      "savingsUSD": 10,
+      "usage": [
+        {
+          "spoolId": 11,
+          "grams": 31.54
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "date": "2026-05-28",
+      "item": "AMS Feeder",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 2,
+          "grams": 34.62
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "date": "2026-05-28",
+      "item": "Cardboard Tools",
+      "savingsUSD": 55,
+      "usage": [
+        {
+          "spoolId": 1,
+          "grams": 71.83
+        },
+        {
+          "spoolId": 12,
+          "grams": 128.77
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "date": "2026-05-29",
+      "item": "P1S Tools",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 2,
+          "grams": 29.18
+        },
+        {
+          "spoolId": 3,
+          "grams": 1
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "date": "2026-05-29",
+      "item": "Google Home Mount x2",
+      "savingsUSD": 20,
+      "usage": [
+        {
+          "spoolId": 2,
+          "grams": 96.75
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "date": "2026-06-04",
+      "item": "Cable Wraps x12",
+      "savingsUSD": 20,
+      "usage": [
+        {
+          "spoolId": 3,
+          "grams": 51.3
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "date": "2026-06-04",
+      "item": "4*4 Baseplate *4",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 5,
+          "grams": 90
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "date": "2026-06-04",
+      "item": "3*3 baseplate & connectors",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 5,
+          "grams": 18
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "date": "2026-06-04",
+      "item": "3*4 Baseplate *4",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 5,
+          "grams": 63
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "date": "2026-06-04",
+      "item": "2*6*8 Grid Box, 2x",
+      "savingsUSD": 10,
+      "usage": [
+        {
+          "spoolId": 2,
+          "grams": 220
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "date": "2026-06-05",
+      "item": "5*4 Grid Box",
+      "savingsUSD": 5,
+      "usage": [
+        {
+          "spoolId": 2,
+          "grams": 134
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "date": "2026-06-05",
+      "item": "4x Battery storage AA(x2), AAA, 9v",
+      "savingsUSD": 15,
+      "usage": [
+        {
+          "spoolId": 2,
+          "grams": 223.8
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "date": "2026-06-06",
+      "item": "Lego Cabinet Pulls *2",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 1,
+          "grams": 43.1
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "date": "2026-06-07",
+      "item": "Thermacell Grid Storage",
+      "savingsUSD": 5,
+      "usage": [
+        {
+          "spoolId": 2,
+          "grams": 72.4
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "date": "2026-06-07",
+      "item": "Parachute Man Toy",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 2,
+          "grams": 12.6
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "date": "2026-06-07",
+      "item": "Grey Color Swatch",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 5,
+          "grams": 3.8
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "date": "2026-06-11",
+      "item": "2*4*6 Gridfinity Bin",
+      "savingsUSD": 5,
+      "usage": [
+        {
+          "spoolId": 5,
+          "grams": 34.3
+        }
+      ]
+    },
+    {
+      "id": 40,
+      "date": "2026-06-11",
+      "item": "3*5*6 and 2*5*6 Gridfinity Bins",
+      "savingsUSD": 10,
+      "usage": [
+        {
+          "spoolId": 5,
+          "grams": 163.1
+        }
+      ]
+    },
+    {
+      "id": 41,
+      "date": "2026-06-11",
+      "item": "4*4 Gridfinity Base x2",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 5,
+          "grams": 39
+        }
+      ]
+    },
+    {
+      "id": 42,
+      "date": "2026-06-11",
+      "item": "3*4 Gridfinity Base",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 5,
+          "grams": 14.5
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "date": "2026-06-11",
+      "item": "Various 1*2 and 2*2 Gridfinity Bins (9)",
+      "savingsUSD": 10,
+      "usage": [
+        {
+          "spoolId": 3,
+          "grams": 138.4
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "date": "2026-06-11",
+      "item": "Various 1*2 and 2*2 2*4 Gridfinity Bins (7)",
+      "savingsUSD": 10,
+      "usage": [
+        {
+          "spoolId": 5,
+          "grams": 127
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "date": "2026-06-17",
+      "item": "Calibration Profile",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 4,
+          "grams": 13.3
+        }
+      ]
+    },
+    {
+      "id": 46,
+      "date": "2026-06-17",
+      "item": "Lego Helmet Mounts x2",
+      "savingsUSD": 10,
+      "usage": [
+        {
+          "spoolId": 4,
+          "grams": 155
+        }
+      ]
+    },
+    {
+      "id": 47,
+      "date": "2026-06-17",
+      "item": "Black color swatch",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 4,
+          "grams": 3.9
+        }
+      ]
+    },
+    {
+      "id": 48,
+      "date": "2026-06-17",
+      "item": "Ratchet Strap Winder & Clips",
+      "savingsUSD": 10,
+      "usage": [
+        {
+          "spoolId": 1,
+          "grams": 53.9
+        },
+        {
+          "spoolId": 4,
+          "grams": 184.9
+        }
+      ]
+    },
+    {
+      "id": 49,
+      "date": "2026-06-18",
+      "item": "Spirograph Kit x2",
+      "savingsUSD": 10,
+      "usage": [
+        {
+          "spoolId": 1,
+          "grams": 18.6
+        },
+        {
+          "spoolId": 4,
+          "grams": 95.8
+        },
+        {
+          "spoolId": 5,
+          "grams": 36
+        }
+      ]
+    },
+    {
+      "id": 50,
+      "date": "2026-06-18",
+      "item": "Lego Helmet Mounts x2",
+      "savingsUSD": 10,
+      "usage": [
+        {
+          "spoolId": 4,
+          "grams": 158.5
+        }
+      ]
+    },
+    {
+      "id": 51,
+      "date": "2026-06-23",
+      "item": "Baloon Cars x2",
+      "savingsUSD": 5,
+      "usage": [
+        {
+          "spoolId": 3,
+          "grams": 26
+        },
+        {
+          "spoolId": 5,
+          "grams": 12
+        }
+      ]
+    },
+    {
+      "id": 52,
+      "date": "2026-06-24",
+      "item": "Frame Mounts x3",
+      "savingsUSD": 3,
+      "usage": [
+        {
+          "spoolId": 3,
+          "grams": 7
+        }
+      ]
+    },
+    {
+      "id": 53,
+      "date": "2026-06-24",
+      "item": "Bambu Spool Lock x4",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 3,
+          "grams": 5
+        }
+      ]
+    },
+    {
+      "id": 54,
+      "date": "2026-06-24",
+      "item": "Quoridor Game (Base and Walls)",
+      "savingsUSD": 40,
+      "usage": [
+        {
+          "spoolId": 4,
+          "grams": 190
+        },
+        {
+          "spoolId": 5,
+          "grams": 47
+        }
+      ]
+    },
+    {
+      "id": 55,
+      "date": "2026-06-25",
+      "item": "Quoridor Game Box",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 4,
+          "grams": 183
+        },
+        {
+          "spoolId": 5,
+          "grams": 135
+        }
+      ]
+    },
+    {
+      "id": 56,
+      "date": "2026-06-26",
+      "item": "Spool-Lids",
+      "savingsUSD": 2,
+      "usage": [
+        {
+          "spoolId": 1,
+          "grams": 51
+        },
+        {
+          "spoolId": 5,
+          "grams": 72
+        }
+      ]
+    },
+    {
+      "id": 57,
+      "date": "2026-06-26",
+      "item": "Rear Dessicant Holder",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 4,
+          "grams": 33
+        }
+      ]
+    },
+    {
+      "id": 58,
+      "date": "2026-06-27",
+      "item": "Mancala Board",
+      "savingsUSD": 10,
+      "usage": [
+        {
+          "spoolId": 3,
+          "grams": 70
+        },
+        {
+          "spoolId": 4,
+          "grams": 70
+        },
+        {
+          "spoolId": 5,
+          "grams": 140
+        }
+      ]
+    },
+    {
+      "id": 59,
+      "date": "2026-07-04",
+      "item": "Pool Floaty",
+      "savingsUSD": 10,
+      "usage": [
+        {
+          "spoolId": 5,
+          "grams": 150
+        }
+      ]
+    },
+    {
+      "id": 60,
+      "date": "2026-07-04",
+      "item": "Travel Toothpick / Cotton Holders x2",
+      "savingsUSD": 10,
+      "usage": [
+        {
+          "spoolId": 3,
+          "grams": 50
+        }
+      ]
+    },
+    {
+      "id": 61,
+      "date": "2026-07-04",
+      "item": "Bubble Pipes x2",
+      "savingsUSD": 5,
+      "usage": [
+        {
+          "spoolId": 3,
+          "grams": 40
+        }
+      ]
+    },
+    {
+      "id": 62,
+      "date": "2026-07-07",
+      "item": "Paint Water Pot",
+      "savingsUSD": 5,
+      "usage": [
+        {
+          "spoolId": 3,
+          "grams": 244
+        }
+      ]
+    },
+    {
+      "id": 63,
+      "date": "2026-07-08",
+      "item": "Swiffer Stand",
+      "savingsUSD": 5,
+      "usage": [
+        {
+          "spoolId": 3,
+          "grams": 82
+        }
+      ]
+    },
+    {
+      "id": 64,
+      "date": "2026-07-08",
+      "item": "Money Sorter - Coin Slots",
+      "savingsUSD": null,
+      "usage": [
+        {
+          "spoolId": 3,
+          "grams": 73
+        }
+      ]
+    },
+    {
+      "id": 65,
+      "date": "2026-07-08",
+      "item": "Cable Wraps x12",
+      "savingsUSD": 20,
+      "usage": [
+        {
+          "spoolId": 3,
+          "grams": 52
+        }
+      ]
+    },
+    {
+      "id": 66,
+      "date": "2026-07-08",
+      "item": "Broom Holder",
+      "savingsUSD": 5,
+      "usage": [
+        {
+          "spoolId": 3,
+          "grams": 26
+        },
+        {
+          "spoolId": 3,
+          "grams": 52
+        }
+      ]
+    }
+  ]
+}
