@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Heuristic Evaluation v2 — Filament Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --primary: #0061A4;
+            --on-primary: #FFFFFF;
+            --primary-container: #D1E4FF;
+            --on-primary-container: #001D36;
+            --secondary: #535F70;
+            --secondary-container: #D7E3F7;
+            --surface: #F8F9FA;
+            --surface-variant: #E1E2EC;
+            --on-surface: #1A1C1E;
+            --on-surface-variant: #44474E;
+            --outline: #74777F;
+            --outline-variant: #C4C6D0;
+            --error: #BA1A1A;
+            --error-container: #FFDAD7;
+            --on-error-container: #410002;
+            --warning: #795500;
+            --warning-container: #FFDF9E;
+            --on-warning-container: #261900;
+            --neutral-container: #E2E2EC;
+            --on-neutral-container: #191A23;
+        }
+
+        body {
+            font-family: 'Roboto', sans-serif;
+            background: var(--surface);
+            color: var(--on-surface);
+            min-height: 100vh;
+        }
+
+        /* ── Top App Bar ── */
+        .top-app-bar {
+            background: var(--primary);
+            color: var(--on-primary);
+            padding: 0 20px;
+            height: 64px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+        }
+        .top-app-bar .material-symbols-outlined { font-size: 24px; }
+        .top-app-bar-title h1 { font-size: 22px; font-weight: 400; flex: 1; }
+        .top-app-bar-right {
+            margin-left: auto;
+            text-align: right;
+            font-size: 12px;
+            opacity: 0.85;
+            line-height: 1.6;
+        }
+
+        /* ── Hero ── */
+        .hero {
+            background: var(--primary-container);
+            padding: 28px 24px 0;
+        }
+        .hero-inner { max-width: 980px; margin: 0 auto; }
+        .hero-subtitle { font-size: 13px; color: var(--on-primary-container); opacity: 0.7; margin-bottom: 4px; }
+        .hero h2 { font-size: 28px; font-weight: 400; color: var(--on-primary-container); margin-bottom: 24px; }
+
+        .grade-row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+        .grade-card {
+            flex: 1; min-width: 180px;
+            border-radius: 16px; padding: 18px 22px;
+            display: flex; align-items: center; gap: 18px;
+        }
+        .grade-card.perception  { background: var(--primary); color: var(--on-primary); }
+        .grade-card.comprehension,
+        .grade-card.operation   { background: var(--warning-container); color: var(--on-warning-container); }
+        .grade-letter { font-size: 52px; font-weight: 700; line-height: 1; }
+        .grade-info h3 { font-size: 14px; font-weight: 500; margin-bottom: 3px; }
+        .grade-info p  { font-size: 12px; opacity: 0.8; }
+
+        .stat-row { display: flex; gap: 10px; flex-wrap: wrap; padding-bottom: 22px; }
+        .stat-chip {
+            background: var(--on-primary-container);
+            color: var(--primary-container);
+            border-radius: 8px; padding: 6px 12px;
+            font-size: 12px; display: flex; align-items: center; gap: 6px;
+        }
+        .stat-chip .material-symbols-outlined { font-size: 15px; }
+        .stat-chip strong { font-weight: 700; }
+
+        /* ── Main ── */
+        .main-content { max-width: 980px; margin: 0 auto; padding: 0 24px 56px; }
+
+        /* ── Tabs ── */
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid var(--outline-variant);
+            margin-bottom: 28px;
+            position: sticky; top: 64px;
+            background: var(--surface);
+            z-index: 9;
+            overflow-x: auto;
+        }
+        .tab-btn {
+            padding: 16px 22px;
+            background: none; border: none;
+            border-bottom: 3px solid transparent;
+            cursor: pointer;
+            font-family: 'Roboto', sans-serif;
+            font-size: 14px; font-weight: 500;
+            color: var(--on-surface-variant);
+            transition: color 0.15s, border-color 0.15s, background 0.15s;
+            white-space: nowrap;
+            display: flex; align-items: center; gap: 7px;
+        }
+        .tab-btn:hover { background: rgba(0,97,164,0.06); color: var(--primary); }
+        .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+        .tab-count {
+            background: var(--surface-variant);
+            border-radius: 12px; padding: 1px 7px; font-size: 11px;
+        }
+        .tab-btn.active .tab-count { background: var(--primary-container); color: var(--on-primary-container); }
+
+        /* ── Panels ── */
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+
+        .section-header { margin-bottom: 18px; }
+        .section-header h2 { font-size: 20px; font-weight: 500; margin-bottom: 4px; }
+        .section-header p  { font-size: 14px; color: var(--on-surface-variant); }
+
+        /* ── Priority Banner ── */
+        .priority-banner {
+            background: var(--error-container);
+            color: var(--on-error-container);
+            border-radius: 12px; padding: 18px 22px;
+            margin-bottom: 28px;
+            display: flex; gap: 14px; align-items: flex-start;
+        }
+        .priority-banner .material-symbols-outlined { font-size: 20px; margin-top: 2px; flex-shrink: 0; }
+        .priority-banner h3 { font-size: 14px; font-weight: 500; margin-bottom: 8px; }
+        .priority-banner ol { font-size: 13px; padding-left: 18px; line-height: 1.8; }
+        .priority-banner ol li em { opacity: 0.7; font-style: italic; }
+
+        /* ── Overview Cards ── */
+        .overview-row {
+            display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; margin-bottom: 28px;
+        }
+        @media (max-width: 640px) { .overview-row { grid-template-columns: 1fr; } }
+        .overview-card {
+            background: #fff; border-radius: 12px;
+            border: 1px solid var(--outline-variant); padding: 20px;
+        }
+        .overview-card h3 {
+            font-size: 12px; font-weight: 600; color: var(--on-surface-variant);
+            text-transform: uppercase; letter-spacing: 0.07em;
+            margin-bottom: 12px;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .overview-card h3 .material-symbols-outlined { font-size: 15px; }
+        .overview-finding-list { list-style: none; }
+        .overview-finding-list li {
+            display: flex; align-items: center; gap: 8px;
+            padding: 6px 0; border-bottom: 1px solid var(--surface-variant);
+            font-size: 13px; color: var(--on-surface);
+        }
+        .overview-finding-list li:last-child { border-bottom: none; }
+        .mini-badge {
+            font-size: 10px; font-weight: 700; border-radius: 4px;
+            padding: 2px 7px; flex-shrink: 0; letter-spacing: 0.03em;
+        }
+        .mini-badge.sev3 { background: var(--error-container); color: var(--on-error-container); }
+        .mini-badge.sev2 { background: var(--warning-container); color: var(--on-warning-container); }
+        .mini-badge.sev1 { background: var(--neutral-container); color: var(--on-neutral-container); }
+
+        /* ── Severity Reference Table ── */
+        .severity-ref {
+            background: #fff; border-radius: 12px;
+            border: 1px solid var(--outline-variant); overflow: hidden; margin-top: 8px;
+        }
+        .severity-ref .ref-header {
+            font-size: 12px; font-weight: 600; padding: 12px 18px;
+            background: var(--surface-variant); color: var(--on-surface-variant);
+            text-transform: uppercase; letter-spacing: 0.07em;
+        }
+        .severity-ref table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .severity-ref td { padding: 10px 18px; border-bottom: 1px solid var(--surface-variant); vertical-align: middle; }
+        .severity-ref td:first-child { width: 180px; }
+        .severity-ref tr:last-child td { border-bottom: none; }
+
+        /* ── Finding Cards ── */
+        .findings-grid { display: flex; flex-direction: column; gap: 16px; }
+        .finding-card {
+            background: #fff; border-radius: 12px;
+            border: 1px solid var(--outline-variant); overflow: hidden;
+        }
+        .finding-header {
+            display: flex; align-items: center; gap: 12px;
+            padding: 16px 20px 12px; flex-wrap: wrap;
+        }
+        .issue-badge {
+            font-size: 12px; font-weight: 700; border-radius: 6px;
+            padding: 4px 10px; letter-spacing: 0.04em; flex-shrink: 0;
+        }
+        .issue-badge.sev3 { background: var(--error-container); color: var(--on-error-container); }
+        .issue-badge.sev2 { background: var(--warning-container); color: var(--on-warning-container); }
+        .issue-badge.sev1 { background: var(--neutral-container); color: var(--on-neutral-container); }
+        .issue-title { flex: 1; font-size: 15px; font-weight: 500; min-width: 180px; }
+        .severity-chip {
+            font-size: 11px; font-weight: 500; border-radius: 100px; padding: 3px 10px; flex-shrink: 0;
+        }
+        .severity-chip.sev3 { background: var(--error-container); color: var(--on-error-container); }
+        .severity-chip.sev2 { background: var(--warning-container); color: var(--on-warning-container); }
+        .severity-chip.sev1 { background: var(--neutral-container); color: var(--on-neutral-container); }
+        .new-badge {
+            font-size: 10px; font-weight: 700;
+            background: var(--secondary-container); color: var(--secondary);
+            border-radius: 4px; padding: 2px 7px; letter-spacing: 0.04em; flex-shrink: 0;
+        }
+
+        .finding-body { padding: 0 20px 16px; }
+        .wsw-row {
+            display: grid; grid-template-columns: repeat(3,1fr); gap: 12px;
+        }
+        @media (max-width: 600px) { .wsw-row { grid-template-columns: 1fr; } }
+        .wsw-item { background: var(--surface); border-radius: 8px; padding: 12px; }
+        .wsw-label {
+            font-size: 10px; font-weight: 700; letter-spacing: 0.09em;
+            text-transform: uppercase; color: var(--on-surface-variant);
+            margin-bottom: 6px; display: flex; align-items: center; gap: 4px;
+        }
+        .wsw-label .material-symbols-outlined { font-size: 13px; }
+        .wsw-item p { font-size: 13px; color: var(--on-surface); line-height: 1.55; }
+
+        .finding-footer {
+            padding: 8px 20px 12px; border-top: 1px solid var(--outline-variant);
+            display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+        }
+        .heuristic-tag {
+            font-size: 11px; color: var(--on-surface-variant);
+            background: var(--surface-variant); border-radius: 4px; padding: 2px 8px;
+        }
+    
+        /* ── Multi-evaluation additions ── */
+        .view-nav { background: #fff; border-bottom: 1px solid var(--outline-variant); position: sticky; top: 64px; z-index: 9; }
+        .view-nav-inner { max-width: 1000px; margin: 0 auto; padding: 8px 24px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .view-nav-label { font-size: 12px; color: var(--outline); margin-right: 4px; }
+        .view-btn { font-family: inherit; font-size: 13px; font-weight: 500; padding: 7px 16px; border-radius: 18px; border: 1px solid var(--outline-variant); background: #fff; color: var(--on-surface-variant); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+        .view-btn:hover { background: var(--surface); }
+        .view-btn:focus-visible, .tab-btn:focus-visible, .chip-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+        .view-btn[aria-selected="true"] { background: var(--primary-container); border-color: var(--primary); color: var(--on-primary-container); }
+        .view-btn .sub { font-weight: 400; opacity: 0.7; font-size: 11px; }
+
+        .status-chip { font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 12px; white-space: nowrap; }
+        .status-chip.open { background: var(--primary-container); color: var(--on-primary-container); }
+        .status-chip.fixed { background: #C8F0D2; color: #0B3D1A; }
+        .status-chip.withdrawn, .status-chip.was { background: var(--neutral-container); color: var(--on-neutral-container); }
+        .finding-card.resolved { opacity: 0.78; }
+        .finding-card.flash { box-shadow: 0 0 0 3px var(--primary); transition: box-shadow 0.3s; }
+        .change-note { font-size: 12px; color: var(--on-surface-variant); padding: 10px 18px 14px; border-top: 1px dashed var(--outline-variant); }
+        .change-note strong { color: var(--on-surface); }
+        .delta-table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; border-radius: 12px; overflow: hidden; margin-bottom: 24px; }
+        .delta-table th, .delta-table td { padding: 10px 18px; text-align: left; border-bottom: 1px solid var(--surface-variant); vertical-align: top; }
+        .delta-table th { background: var(--surface-variant); font-weight: 500; }
+        .delta-table td.num, .delta-table th.num { text-align: right; white-space: nowrap; }
+        .delta-table tr.total td { font-weight: 700; border-top: 2px solid var(--outline-variant); }
+
+        /* Trends */
+        .trend-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 28px; }
+        @media (max-width: 760px) { .trend-grid { grid-template-columns: 1fr; } }
+        .trend-card { background: #fff; border-radius: 12px; border: 1px solid var(--surface-variant); padding: 16px 18px; }
+        .trend-card h3 { font-size: 13px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; color: var(--on-surface-variant); display: flex; align-items: center; gap: 8px; }
+        .trend-grades { font-size: 32px; font-weight: 700; margin: 8px 0 2px; letter-spacing: 0.01em; }
+        .trend-grades .arrow { font-weight: 400; color: var(--outline); margin: 0 6px; }
+        .trend-change { font-size: 13px; font-weight: 500; margin-bottom: 10px; }
+        .trend-dates { list-style: none; font-size: 12px; color: var(--on-surface-variant); line-height: 1.5; }
+        .trend-dates li { padding: 4px 0; border-top: 1px solid var(--surface-variant); }
+        .trend-dates strong { color: var(--on-surface); font-weight: 500; }
+        .mk { display: inline-block; vertical-align: middle; }
+
+        .chart-card { background: #fff; border-radius: 12px; border: 1px solid var(--surface-variant); padding: 16px 18px 12px; margin-bottom: 28px; position: relative; }
+        .chart-card h3 { font-size: 15px; font-weight: 500; margin-bottom: 2px; }
+        .chart-card .chart-sub { font-size: 12px; color: var(--on-surface-variant); margin-bottom: 10px; }
+        .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--on-surface); margin-bottom: 6px; }
+        .legend span { display: inline-flex; align-items: center; gap: 6px; }
+        .chart-svg { width: 100%; height: auto; display: block; }
+        .chart-svg text { font-family: 'Roboto', sans-serif; fill: var(--on-surface); }
+        .chart-svg .muted { fill: var(--on-surface-variant); }
+        .chart-svg .hit { fill: transparent; cursor: pointer; }
+        .chart-svg .hit:focus { outline: none; stroke: var(--primary); stroke-width: 2; }
+        .tooltip { position: absolute; pointer-events: none; background: var(--on-surface); color: #fff; font-size: 12px; line-height: 1.45; padding: 8px 10px; border-radius: 6px; max-width: 260px; opacity: 0; transition: opacity 0.1s; z-index: 5; }
+        .tooltip.show { opacity: 1; }
+        .chart-card details { margin-top: 8px; font-size: 13px; }
+        .chart-card summary { cursor: pointer; color: var(--primary); font-weight: 500; padding: 4px 0; }
+
+        .note-box { background: #fff; border-left: 4px solid var(--primary); border-radius: 8px; padding: 14px 18px; font-size: 13px; line-height: 1.6; margin-bottom: 28px; }
+        .note-box h3 { font-size: 14px; font-weight: 500; margin-bottom: 6px; }
+        .note-box ul { padding-left: 18px; }
+        .note-box.caution { border-left-color: var(--warning); background: #FFF8E8; }
+
+        .iter-card { background: #fff; border-radius: 12px; border: 1px solid var(--surface-variant); margin-bottom: 20px; overflow: hidden; }
+        .iter-head { padding: 14px 20px; background: var(--surface-variant); display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+        .iter-head h3 { font-size: 16px; font-weight: 500; }
+        .iter-head .iter-sub { font-size: 12px; color: var(--on-surface-variant); }
+        .iter-head .iter-link { margin-left: auto; font-size: 12px; }
+        .iter-cols { display: grid; grid-template-columns: 1fr 1fr; }
+        @media (max-width: 760px) { .iter-cols { grid-template-columns: 1fr; } }
+        .iter-col { padding: 16px 20px; }
+        .iter-col + .iter-col { border-left: 1px solid var(--surface-variant); }
+        @media (max-width: 760px) { .iter-col + .iter-col { border-left: none; border-top: 1px solid var(--surface-variant); } }
+        .iter-col h4 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 500; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+        .iter-col h4 .material-symbols-outlined { font-size: 16px; }
+        .iter-col.imp h4 { color: #0B3D1A; }
+        .iter-col.risk h4 { color: var(--on-error-container); }
+        .iter-item { padding: 8px 0; border-top: 1px solid var(--surface-variant); font-size: 13px; line-height: 1.5; }
+        .iter-item:first-of-type { border-top: none; }
+        .iter-item .why { color: var(--on-surface-variant); font-size: 12px; display: block; }
+        .iter-item .meta { color: var(--outline); font-size: 11px; display: block; }
+        .chip-link { font-family: inherit; cursor: pointer; border: none; display: inline-block; margin-right: 4px; }
+        .chip-plain { display: inline-block; margin-right: 4px; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 8px; background: var(--neutral-container); color: var(--on-neutral-container); }
+        .hero-note { margin-top: 10px; font-size: 13px; color: var(--on-primary-container); opacity: 0.85; max-width: 760px; line-height: 1.5; }
+        .hero-bottom-pad { height: 24px; }
+        .trends-main { padding-top: 28px; }
+    
+        .status-chip { font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 12px; white-space: nowrap; }
+        .status-chip.open { background: var(--primary-container); color: var(--on-primary-container); }
+        .status-chip.fixed { background: #C8F0D2; color: #0B3D1A; }
+        .status-chip.withdrawn { background: var(--neutral-container); color: var(--on-neutral-container); }
+        .finding-card.resolved { opacity: 0.78; }
+        .change-note { font-size: 12px; color: var(--on-surface-variant); padding: 10px 18px 14px; border-top: 1px dashed var(--outline-variant); }
+        .change-note strong { color: var(--on-surface); }
+        .delta-table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; border-radius: 12px; overflow: hidden; margin-bottom: 24px; }
+        .delta-table th, .delta-table td { padding: 10px 18px; text-align: left; border-bottom: 1px solid var(--surface-variant); }
+        .delta-table th { background: var(--surface-variant); font-weight: 500; }
+    </style>
+</head>
+<body>
+
+<header class="top-app-bar">
+    <span class="material-symbols-outlined">analytics</span>
+    <div class="top-app-bar-title"><h1>Heuristic Evaluation v2</h1></div>
+    <div class="top-app-bar-right">
+        <div>Filament Dashboard &nbsp;·&nbsp; local working copy</div>
+        <div>2026-12-07 &nbsp;·&nbsp; compares to v1 (2026-07-08)</div>
+    </div>
+</header>
+
+<section class="hero">
+    <div class="hero-inner">
+        <p class="hero-subtitle">Evaluator: Claude (also built several reviewed changes) &nbsp;·&nbsp; Framework: Nielsen's 10 Heuristics</p>
+        <h2>18 open &nbsp;·&nbsp; 8 fixed since v1 &nbsp;·&nbsp; 9 new</h2>
+        <div class="grade-row">
+            <div class="grade-card perception"><div class="grade-letter">B</div><div class="grade-info"><h3>Perception <span style="opacity:.6;font-weight:400">(v1: B)</span></h3><p>Low flag and Load Filament remove the dead ends. Remaining: Register tab styling, buried Swap, unmapped colors.</p></div></div><div class="grade-card comprehension"><div class="grade-letter">B-</div><div class="grade-info"><h3>Comprehension <span style="opacity:.6;font-weight:400">(v1: C+)</span></h3><p>Slot numbers now match the printer. Remaining: unfiltered savings total, slot context in Swap/Inventory, chart gaps.</p></div></div><div class="grade-card operation"><div class="grade-letter">C+</div><div class="grade-info"><h3>Operation <span style="opacity:.6;font-weight:400">(v1: C)</span></h3><p>Date field, inline errors and slot guard help. Remaining: no Finished option on swap, and data lives in one browser (R1).</p></div></div>
+        </div>
+        <div class="stat-row">
+            <div class="stat-chip"><span class="material-symbols-outlined">error</span><strong>2</strong>&nbsp;Major (Sev 3)</div>
+            <div class="stat-chip"><span class="material-symbols-outlined">warning</span><strong>11</strong>&nbsp;Minor (Sev 2)</div>
+            <div class="stat-chip"><span class="material-symbols-outlined">info</span><strong>5</strong>&nbsp;Cosmetic (Sev 1)</div>
+            <div class="stat-chip"><span class="material-symbols-outlined">check_circle</span><strong>8</strong>&nbsp;Fixed</div>
+            <div class="stat-chip"><span class="material-symbols-outlined">fiber_new</span><strong>9</strong>&nbsp;New in v2</div>
+        </div>
+    </div>
+</section>
+
+<div class="main-content">
+    <nav class="tabs" role="tablist">
+        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="summary"><span class="material-symbols-outlined" style="font-size:16px">dashboard</span>Summary</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="perception"><span class="material-symbols-outlined" style="font-size:16px">visibility</span>Perception<span class="tab-count">9</span></button><button class="tab-btn" role="tab" aria-selected="false" data-tab="comprehension"><span class="material-symbols-outlined" style="font-size:16px">psychology</span>Comprehension<span class="tab-count">9</span></button><button class="tab-btn" role="tab" aria-selected="false" data-tab="operation"><span class="material-symbols-outlined" style="font-size:16px">touch_app</span>Operation<span class="tab-count">9</span></button>
+    </nav>
+
+    <div class="tab-panel active" id="panel-summary">
+        <div class="section-header"><h2>Backlog — Priority Order</h2><p>R1 (data retention) added to the backlog 2026-12-07</p></div>
+        <div class="priority-banner">
+            <span class="material-symbols-outlined">priority_high</span>
+            <div><h3>Recommended Priority Order</h3><ol><li><strong>O1</strong> — Swap modal: option to mark the outgoing spool Finished</li><li><strong>R1</strong> — Data retention and hosting: decide path (needs owner answers on devices, audience, sign-in, public vs private)</li><li><strong>N2</strong> — Print Log search: savings total should follow the filter</li><li><strong>S1</strong> — Show the slot in the Swap modal; add a Slot column to Inventory</li><li><strong>G1</strong> — Weekly chart: include empty weeks</li><li><strong>K1</strong> — Non-mouse way to reorder slots (Edit Spool Slot field or move buttons)</li><li><strong>A1</strong> — ARIA roles for tabs; announce save; label the search box</li><li>Everything else at your discretion: P1, P2, P4, C2, C3, O4, O2, P5, C5, F1, F3</li></ol></div>
+        </div>
+
+        <div class="section-header"><h2>Open Findings by Category</h2><p>18 open of 27 total records. Fixed and withdrawn items are on the category tabs.</p></div>
+        <div class="overview-row"><div class="overview-card"><h3><span class="material-symbols-outlined">visibility</span>Perception — B</h3><ul class="overview-finding-list"><li><span class="mini-badge sev2">P1</span>Register Print tab styled like a button</li><li><span class="mini-badge sev2">P2</span>Swap Filament is visually subordinate</li><li><span class="mini-badge sev2">P4</span>Delete ✕ hides its scope</li><li><span class="mini-badge sev1">F1</span>Print Log dates wrap; date inputs unstyled</li><li><span class="mini-badge sev1">F3</span>Page overflows sideways at 390px wide</li><li><span class="mini-badge sev1">P5</span>COLOR_MAP covers only 7 colors</li></ul></div><div class="overview-card"><h3><span class="material-symbols-outlined">psychology</span>Comprehension — B-</h3><ul class="overview-finding-list"><li><span class="mini-badge sev2">C2</span>&#x27;Closed/New&#x27; conflates two concepts</li><li><span class="mini-badge sev2">C3</span>Import and Export have equal visual weight</li><li><span class="mini-badge sev2">G1</span>Weekly chart omits empty weeks</li><li><span class="mini-badge sev2">N2</span>Print Log search shows the unfiltered savings total</li><li><span class="mini-badge sev2">S1</span>Swap modal and Inventory don&#x27;t show slot context</li><li><span class="mini-badge sev1">C5</span>Savings column header has no currency indicator</li></ul></div><div class="overview-card"><h3><span class="material-symbols-outlined">touch_app</span>Operation — C+</h3><ul class="overview-finding-list"><li><span class="mini-badge sev3">O1</span>Swap always sets the outgoing spool to Open</li><li><span class="mini-badge sev3">R1</span>Data lives in one browser only; no backup or sync</li><li><span class="mini-badge sev2">A1</span>Tabs lack ARIA roles; success message not announced</li><li><span class="mini-badge sev2">K1</span>Slot reordering is mouse-only; drag grip barely visible</li><li><span class="mini-badge sev2">O4</span>No undo for deletion or for an accidental drag</li><li><span class="mini-badge sev1">O2</span>Register Print input is lost on page reload</li></ul></div></div>
+
+        <div class="section-header"><h2>v1 → v2</h2><p>Compare by Issue ID. v1 files are unchanged.</p></div>
+        <table class="delta-table">
+            <tr><th>Measure</th><th>Count</th></tr>
+            <tr><td>v1 findings</td><td>18</td></tr>
+            <tr><td>Fixed since v1</td><td>6 (C1, C4, N1, N4, P3, N5)</td></tr>
+            <tr><td>Withdrawn</td><td>1 (N3, per owner)</td></tr>
+            <tr><td>Carried open from v1</td><td>11</td></tr>
+            <tr><td>New in v2</td><td>9 (7 open; V1 and F2 fixed in the same cycle)</td></tr>
+            <tr><td><strong>Open now</strong></td><td><strong>18</strong></td></tr>
+        </table>
+
+        <div class="section-header"><h2>Fixed Since v1</h2><p>Severity shown is the severity before the fix</p></div>
+        <table class="delta-table"><tr><th>ID</th><th>Issue</th><th>Sev</th><th>Resolution</th></tr><tr><td><strong>C1</strong></td><td>Slot numbers don&#x27;t match physical AMS position</td><td>[3]</td><td>Fixed 2026-12-07. Each loaded spool saves a physical slot (1-4); cards drag to reorder; old data migrated from load-date order so nothing shifted.</td></tr><tr><td><strong>N1</strong></td><td>Register Print has no date field</td><td>[2]</td><td>Fixed 2026-12-07. &#x27;Date printed&#x27; field defaults to today. Also fixed todayISO() using the UTC date (evening entries were stamped tomorrow).</td></tr><tr><td><strong>C4</strong></td><td>alert() popups inconsistent with inline errors</td><td>[2]</td><td>Fixed 2026-12-07. All three alert() calls replaced by inline error messages (Register, Edit Print, Swap).</td></tr><tr><td><strong>N4</strong></td><td>More than 4 spools can be set to Loaded</td><td>[2]</td><td>Fixed 2026-12-07. Add Spool and Edit Spool block a 5th Loaded spool with an inline message pointing to Swap.</td></tr><tr><td><strong>P3</strong></td><td>Empty AMS slots are dead ends</td><td>[2]</td><td>Fixed 2026-12-07. Empty slots show a Load Filament button that opens a picker; the chosen spool takes that slot.</td></tr><tr><td><strong>N5</strong></td><td>Grams entry allows over-drawing a spool</td><td>[1]</td><td>Resolved 2026-12-07 by owner decision: a pre-save &#x27;will go negative&#x27; warning plus a Low flag under 100g (AMS + Register). Not a hard block, by design (negative grams are allowed).</td></tr><tr><td><strong>V1</strong></td><td>No low-filament signal</td><td>[3]</td><td>Found and fixed in the same cycle. Amber Low badge, plus amber bar on AMS, for spools under 100g (AMS Slots and Register Print). Threshold is LOW_STOCK_G in app.js.</td></tr><tr><td><strong>F2</strong></td><td>Remaining grams formatted inconsistently</td><td>[1]</td><td>Fixed 2026-12-07. fmtG, the Inventory Remaining column and the Stats Remaining card all show one decimal.</td></tr></table>
+
+        <div class="section-header"><h2>R1 — Open Decisions</h2><p>Needed before data retention can be scoped</p></div>
+        <div class="priority-banner"><span class="material-symbols-outlined">help</span><div><h3>Owner decisions</h3><ol>
+            <li>Devices: only this Mac, or also a phone / second computer?</li>
+            <li>Audience: just you, or others?</li>
+            <li>Sign-in: is a one-time Google sign-in per device acceptable?</li>
+            <li>Public vs private: portfolio material, or personal data?</li>
+        </ol></div></div>
+
+        <div class="severity-ref">
+            <div class="ref-header">Severity Reference</div>
+            <table>
+                <tr><td><span class="issue-badge sev3">3 — Major</span></td><td>High priority; meaningfully impedes real workflow</td></tr>
+                <tr><td><span class="issue-badge sev2">2 — Minor</span></td><td>Low priority fix; causes friction but users recover</td></tr>
+                <tr><td><span class="issue-badge sev1">1 — Cosmetic</span></td><td>Fix if time permits; does not impede core tasks</td></tr>
+            </table>
+        </div>
+    </div>
+
+    <div class="tab-panel" id="panel-perception">
+        <div class="section-header"><h2>Perception — Grade B <span style="font-weight:400;font-size:14px;color:var(--outline)">(v1: B)</span></h2><p>Low flag and Load Filament remove the dead ends. Remaining: Register tab styling, buried Swap, unmapped colors.</p></div>
+        <div class="findings-grid">
+            <div class="finding-card">
+                <div class="finding-header">
+                    <span class="issue-badge sev2">P1</span>
+                    <span class="issue-title">Register Print tab styled like a button</span>
+                    <span class="severity-chip sev2">[2] Minor</span><span class="status-chip open">Open</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>&#x27;Register Print&#x27; tab is right-aligned, blue, and bold — visual language that signals a CTA button, not a navigation tab.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Creates a visual promise the interaction doesn&#x27;t keep. Brief cognitive friction on first use as users expect a modal or action rather than a view change.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Style consistently with the other navigation tabs. Alternatively move it out of the tab bar as a standalone primary CTA above the content area.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> Unchanged.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN6 — Recognition rather than Recall</span><span class="heuristic-tag">AC: Clear</span></div>
+            </div>
+            <div class="finding-card">
+                <div class="finding-header">
+                    <span class="issue-badge sev2">P2</span>
+                    <span class="issue-title">Swap Filament is visually subordinate</span>
+                    <span class="severity-chip sev2">[2] Minor</span><span class="status-chip open">Open</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>&#x27;Swap Filament&#x27; is styled as a ghost/secondary button at the bottom of each AMS slot card — visually subordinate to static metadata.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Swapping is the only user-triggered action on the AMS view. Burying the primary action below fold-equivalent metadata increases search time and reduces perceived affordance.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Increase button prominence on the slot card. Consider btn-secondary weight or repositioning the action above the filament metadata.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> Unchanged.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN6 — Recognition rather than Recall</span><span class="heuristic-tag">AC: Findable</span></div>
+            </div>
+            <div class="finding-card">
+                <div class="finding-header">
+                    <span class="issue-badge sev2">P4</span>
+                    <span class="issue-title">Delete ✕ hides its scope</span>
+                    <span class="severity-chip sev2">[2] Minor</span><span class="status-chip open">Open</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>Delete in Print Log shows only &#x27;✕&#x27;. The destructive scope — deleting the print AND returning filament weight to the spool — is only revealed in the confirmation modal.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Users may not realize the action reverses filament weights before clicking. Low discoverability of scope for an irreversible operation with side effects.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Replace or pair the icon with a visible text label (&#x27;Delete&#x27;). Do not rely on tooltip or modal discovery alone for a destructive action with side effects.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> Unchanged. Scope is only revealed in the confirmation modal.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN8 — Aesthetic and Minimalist Design</span><span class="heuristic-tag">AC: Clear</span></div>
+            </div>
+            <div class="finding-card">
+                <div class="finding-header">
+                    <span class="issue-badge sev1">F1</span>
+                    <span class="issue-title">Print Log dates wrap; date inputs unstyled</span>
+                    <span class="severity-chip sev1">[1] Cosmetic</span><span class="status-chip open">Open</span><span class="new-badge">NEW v2</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>Every Print Log date wraps onto two lines (&#x27;Dec 7, / 2026&#x27;). Native date inputs in Register and the modals render in a different font and height than text inputs.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Rows are taller than needed and forms look slightly inconsistent.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Keep dates on one line (no-wrap or a shorter format) and style date inputs to match.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> New.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN4 — Consistency and Standards</span><span class="heuristic-tag">AC: Clear</span></div>
+            </div>
+            <div class="finding-card">
+                <div class="finding-header">
+                    <span class="issue-badge sev1">F3</span>
+                    <span class="issue-title">Page overflows sideways at 390px wide</span>
+                    <span class="severity-chip sev1">[1] Cosmetic</span><span class="status-chip open">Open</span><span class="new-badge">NEW v2</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>At a 390px viewport the page scrolls horizontally.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Only matters if the tool is used on a phone, which the owner has scoped out for MVP.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Defer. Revisit if hosting online makes phone use likely (see R1).</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> New. Out of MVP scope (desktop only).</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN4 — Consistency and Standards</span><span class="heuristic-tag">AC: Useful</span></div>
+            </div>
+            <div class="finding-card">
+                <div class="finding-header">
+                    <span class="issue-badge sev1">P5</span>
+                    <span class="issue-title">COLOR_MAP covers only 7 colors</span>
+                    <span class="severity-chip sev1">[1] Cosmetic</span><span class="status-chip open">Open</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>COLOR_MAP has 7 named colors. In the Dec 7 data, Dark Green, Rainbow-Purple and Rainbow Green render as gray in the AMS color bar.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>A loaded spool in one of those colors looks like &#x27;no color&#x27;, weakening the quick visual match to the physical spool.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Add the missing names, or derive the bar color from the first word of the color name with a gray fallback.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> Slightly worse: 3 of the 10 color names in the current data (Dark Green, Rainbow-Purple, Rainbow Green) fall back to gray.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN1 — Visibility of System Status</span><span class="heuristic-tag">AC: Clear</span></div>
+            </div>
+            <div class="finding-card resolved">
+                <div class="finding-header">
+                    <span class="issue-badge sev3">V1</span>
+                    <span class="issue-title">No low-filament signal</span>
+                    <span class="severity-chip sev3">[3] Major</span><span class="status-chip fixed">Fixed</span><span class="new-badge">NEW v2</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>Ender White showed 80g of 1000g with the same blue bar as a full spool. Nothing flagged a spool about to run out.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>The core job of the tool is knowing what is left. Running out mid-print wastes time and filament.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Flag spools under a threshold with a badge and a distinct bar color on AMS and Register Print.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> Found and fixed in the same cycle. Amber Low badge, plus amber bar on AMS, for spools under 100g (AMS Slots and Register Print). Threshold is LOW_STOCK_G in app.js.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN1 — Visibility of System Status</span><span class="heuristic-tag">AC: Communicative+Useful</span></div>
+            </div>
+            <div class="finding-card resolved">
+                <div class="finding-header">
+                    <span class="issue-badge sev2">P3</span>
+                    <span class="issue-title">Empty AMS slots are dead ends</span>
+                    <span class="severity-chip sev2">[2] Minor</span><span class="status-chip fixed">Fixed</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>Empty AMS slots display &#x27;empty&#x27; text with a hatched background and no CTA or navigation hint.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Dead-end state. Users must independently know to navigate to Inventory and find &#x27;+ Add Spool&#x27; — a non-obvious path from an empty slot.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Add a subtle &#x27;Load spool →&#x27; link or button inside empty slot cards that navigates to Inventory or opens the Add Spool modal directly.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> Fixed 2026-12-07. Empty slots show a Load Filament button that opens a picker; the chosen spool takes that slot.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN1 — Visibility of System Status</span><span class="heuristic-tag">AC: Findable+Useful</span></div>
+            </div>
+            <div class="finding-card resolved">
+                <div class="finding-header">
+                    <span class="issue-badge sev2">N3</span>
+                    <span class="issue-title">Sort arrows hidden until hover</span>
+                    <span class="severity-chip sev2">[2] Minor</span><span class="status-chip withdrawn">Withdrawn</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>Sort arrows on Inventory and Print Log tables are hidden (opacity: 0) and appear only on hover. No visible affordance indicates sortability on first visit.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Sortability is invisible by default. Users who do not hover will not discover the feature; those who do may assume it was accidental.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Add persistent sort indicators — visible directional arrows or column header underlines — so sortability is discoverable without interaction.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> Withdrawn per owner review 2026-12-07 (owner judged the arrows visible and this not valid). Evaluator observation, recorded for comparison: the active column&#x27;s arrow is always visible; other columns show no arrow until hover (CSS opacity 0).</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN6 — Recognition rather than Recall</span><span class="heuristic-tag">AC: Findable</span></div>
+            </div>
+        </div>
+    </div>
+    <div class="tab-panel" id="panel-comprehension">
+        <div class="section-header"><h2>Comprehension — Grade B- <span style="font-weight:400;font-size:14px;color:var(--outline)">(v1: C+)</span></h2><p>Slot numbers now match the printer. Remaining: unfiltered savings total, slot context in Swap/Inventory, chart gaps.</p></div>
+        <div class="findings-grid">
+            <div class="finding-card">
+                <div class="finding-header">
+                    <span class="issue-badge sev2">C2</span>
+                    <span class="issue-title">&#x27;Closed/New&#x27; conflates two concepts</span>
+                    <span class="severity-chip sev2">[2] Minor</span><span class="status-chip open">Open</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>&#x27;Closed/New&#x27; status label conflates two concepts. Intended meaning is &#x27;unopened, sealed spool on shelf&#x27;.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Mild taxonomy confusion. Scanning status labels becomes increasingly important as inventory grows; ambiguous labels slow pattern recognition.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Rename to &#x27;Sealed&#x27; or &#x27;New&#x27;. Single-concept labels scan faster and reduce cognitive load in the inventory table.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> Unchanged.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN2 — Match between System and the Real World</span><span class="heuristic-tag">AC: Clear</span></div>
+            </div>
+            <div class="finding-card">
+                <div class="finding-header">
+                    <span class="issue-badge sev2">C3</span>
+                    <span class="issue-title">Import and Export have equal visual weight</span>
+                    <span class="severity-chip sev2">[2] Minor</span><span class="status-chip open">Open</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>Import and Export are given identical ghost-style button treatment. Import overwrites all data; Export is read-only.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Users may not recognize the asymmetry before clicking Import. Risk of unintended data loss before reaching the confirmation dialog.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Give Import a more cautionary visual treatment — a warning icon or label reading &#x27;Import — replaces all data&#x27; — to signal the irreversible consequence before interaction.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> Unchanged.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN5 — Error Prevention</span><span class="heuristic-tag">AC: Communicative</span></div>
+            </div>
+            <div class="finding-card">
+                <div class="finding-header">
+                    <span class="issue-badge sev2">G1</span>
+                    <span class="issue-title">Weekly chart omits empty weeks</span>
+                    <span class="severity-chip sev2">[2] Minor</span><span class="status-chip open">Open</span><span class="new-badge">NEW v2</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>Weekly Activity only plots weeks with prints, so the gap from Aug 17 to Nov 23 disappears and bars look adjacent.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Understates how long the printer sat idle and makes trends read as continuous.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Plot every week in the range, showing zero weeks as empty bars.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> New.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN1 — Visibility of System Status</span><span class="heuristic-tag">AC: Credible</span></div>
+            </div>
+            <div class="finding-card">
+                <div class="finding-header">
+                    <span class="issue-badge sev2">N2</span>
+                    <span class="issue-title">Print Log search shows the unfiltered savings total</span>
+                    <span class="severity-chip sev2">[2] Minor</span><span class="status-chip open">Open</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>When Print Log search is active the savings summary reads the total across all prints — not just the filtered results (app.js lines 195–197).</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Users interpreting the savings figure as spool- or item-specific will see a misleading cumulative total that overstates their filtered results.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Filter the savings calculation to match the active search results. Update the summary string to read &#x27;X prints matching Y · $Z saved&#x27;.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> Unchanged. Re-confirmed: 6 of 115 prints matching &quot;Snack&quot; still shows $681.00.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN1 — Visibility of System Status</span><span class="heuristic-tag">AC: Communicative</span></div>
+            </div>
+            <div class="finding-card">
+                <div class="finding-header">
+                    <span class="issue-badge sev2">S1</span>
+                    <span class="issue-title">Swap modal and Inventory don&#x27;t show slot context</span>
+                    <span class="severity-chip sev2">[2] Minor</span><span class="status-chip open">Open</span><span class="new-badge">NEW v2</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>The Swap modal says what is being removed but not which slot the new spool will take. The Inventory table has no Slot column, so a Loaded spool&#x27;s position is only visible on the AMS tab.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Now that slots are meaningful, the places that change them should show them.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Name the slot in the Swap modal (&#x27;Loading into Slot 2&#x27;) and add a Slot column to Inventory.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> New.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN6 — Recognition rather than Recall</span><span class="heuristic-tag">AC: Communicative</span></div>
+            </div>
+            <div class="finding-card">
+                <div class="finding-header">
+                    <span class="issue-badge sev1">C5</span>
+                    <span class="issue-title">Savings column header has no currency indicator</span>
+                    <span class="severity-chip sev1">[1] Cosmetic</span><span class="status-chip open">Open</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>&#x27;Savings&#x27; column header has no currency indicator. Cell values display &#x27;$&#x27; but the header does not.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Column is ambiguous when read in isolation; mild clarity gap that grows if the tool is ever used across currencies.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Update header to &#x27;Savings (USD)&#x27; or &#x27;Savings ($)&#x27; for consistency with cell values.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> Unchanged.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN2 — Match between System and the Real World</span><span class="heuristic-tag">AC: Clear</span></div>
+            </div>
+            <div class="finding-card resolved">
+                <div class="finding-header">
+                    <span class="issue-badge sev3">C1</span>
+                    <span class="issue-title">Slot numbers don&#x27;t match physical AMS position</span>
+                    <span class="severity-chip sev3">[3] Major</span><span class="status-chip fixed">Fixed</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>Slot numbers 1–4 are assigned by load order (oldest-loaded = Slot 1), not physical AMS position. The physical Bambu AMS labels slots 1–4 on the machine.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Mental model mismatch between dashboard and device; user acting on Slot 2 in the dashboard may swap the wrong physical spool.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Add a fixed &#x27;AMS Slot&#x27; field (1–4) to loaded spools and render the grid by that value. Alternatively label dashboard slots as &#x27;logical&#x27; to set user expectations before a data model change.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> Fixed 2026-12-07. Each loaded spool saves a physical slot (1-4); cards drag to reorder; old data migrated from load-date order so nothing shifted.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN2 — Match between System and the Real World</span><span class="heuristic-tag">AC: Communicative+Credible</span></div>
+            </div>
+            <div class="finding-card resolved">
+                <div class="finding-header">
+                    <span class="issue-badge sev2">C4</span>
+                    <span class="issue-title">alert() popups inconsistent with inline errors</span>
+                    <span class="severity-chip sev2">[2] Minor</span><span class="status-chip fixed">Fixed</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>Two validation paths use native alert() (app.js lines 369 and 715/972). The rest of the UI uses inline .input-error styles.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Alert() is a jarring browser-native interruption. The inconsistency breaks visual context and signals lower polish to the user.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Replace both alert() calls with inline .input-error messages styled to match the existing error system.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> Fixed 2026-12-07. All three alert() calls replaced by inline error messages (Register, Edit Print, Swap).</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN9 — Help Users Recognize, Diagnose, and Recover from Errors</span><span class="heuristic-tag">AC: Communicative</span></div>
+            </div>
+            <div class="finding-card resolved">
+                <div class="finding-header">
+                    <span class="issue-badge sev1">F2</span>
+                    <span class="issue-title">Remaining grams formatted inconsistently</span>
+                    <span class="severity-chip sev1">[1] Cosmetic</span><span class="status-chip fixed">Fixed</span><span class="new-badge">NEW v2</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>Remaining grams showed as &#x27;80&#x27; in Inventory, &#x27;80.00g&#x27; on AMS and &#x27;1827g&#x27; on Stats.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Mixed precision looks like different numbers and invites mistrust.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Standardize on one decimal everywhere.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> Fixed 2026-12-07. fmtG, the Inventory Remaining column and the Stats Remaining card all show one decimal.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN4 — Consistency and Standards</span><span class="heuristic-tag">AC: Clear</span></div>
+            </div>
+        </div>
+    </div>
+    <div class="tab-panel" id="panel-operation">
+        <div class="section-header"><h2>Operation — Grade C+ <span style="font-weight:400;font-size:14px;color:var(--outline)">(v1: C)</span></h2><p>Date field, inline errors and slot guard help. Remaining: no Finished option on swap, and data lives in one browser (R1).</p></div>
+        <div class="findings-grid">
+            <div class="finding-card">
+                <div class="finding-header">
+                    <span class="issue-badge sev3">O1</span>
+                    <span class="issue-title">Swap always sets the outgoing spool to Open</span>
+                    <span class="severity-chip sev3">[3] Major</span><span class="status-chip open">Open</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>Swap modal always sets the outgoing spool status to &#x27;Open&#x27;. No option to mark it Finished at swap time.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Most common swap reason is an empty spool. Users must take a 3-step detour (Inventory → Edit → Finished) after every emptied swap; stale &#x27;Open&#x27; statuses accumulate.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Add a &#x27;Mark as Finished&#x27; checkbox or toggle in the swap modal. Branch outgoing spool status to Open or Finished based on user selection.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> Unchanged.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN3 — User Control and Freedom</span><span class="heuristic-tag">AC: Controllable+Useful</span></div>
+            </div>
+            <div class="finding-card">
+                <div class="finding-header">
+                    <span class="issue-badge sev3">R1</span>
+                    <span class="issue-title">Data lives in one browser only; no backup or sync</span>
+                    <span class="severity-chip sev3">[3] Major</span><span class="status-chip open">Open</span><span class="new-badge">NEW v2</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>All spools and prints (115 prints, 18 spools) are stored in this browser&#x27;s localStorage. Clearing site data, changing browser or device, or resetting the profile loses everything. Export is manual and the app never shows when you last exported.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Months of history rest on one browser profile. A hosted copy would start empty on every other device. Recovery depends on an export the user may not have made recently.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Choose a hosting + persistence path (candidate: GitHub Pages for hosting, a free cloud database such as Firebase for data, localStorage kept as a local cache). Interim: show a &#x27;last exported&#x27; date and prompt after N days.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> New. Added to backlog by owner 2026-12-07. Pending decisions: devices, who sees it, sign-in, public vs private.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN5 — Error Prevention</span><span class="heuristic-tag">NN9 — Help Users Recognize, Diagnose, and Recover from Errors</span><span class="heuristic-tag">AC: Credible+Useful</span></div>
+            </div>
+            <div class="finding-card">
+                <div class="finding-header">
+                    <span class="issue-badge sev2">A1</span>
+                    <span class="issue-title">Tabs lack ARIA roles; success message not announced</span>
+                    <span class="severity-chip sev2">[2] Minor</span><span class="status-chip open">Open</span><span class="new-badge">NEW v2</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>The tab bar has no tablist/tab/tabpanel roles or aria-selected. The &#x27;Print logged&#x27; message is not a live region. The Print Log search box has no label (placeholder only).</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Screen-reader users cannot tell which tab is active or hear that a print saved.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Add role=tablist/tab/tabpanel and aria-selected, role=status on the success message, and an aria-label on the search box.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> New.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN1 — Visibility of System Status</span><span class="heuristic-tag">WCAG 4.1.2</span><span class="heuristic-tag">AC: Findable</span></div>
+            </div>
+            <div class="finding-card">
+                <div class="finding-header">
+                    <span class="issue-badge sev2">K1</span>
+                    <span class="issue-title">Slot reordering is mouse-only; drag grip barely visible</span>
+                    <span class="severity-chip sev2">[2] Minor</span><span class="status-chip open">Open</span><span class="new-badge">NEW v2</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>Reordering works only by mouse drag. The grip glyph is very faint, and there is no keyboard or button alternative. Edit Spool has no Slot field.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Keyboard users cannot reorder; mouse users rely on the hint line to discover it. (Desktop-only MVP, so low urgency.)</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Add a Slot dropdown to Edit Spool or small move-left/right buttons on each card; make the grip more visible.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> New.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN7 — Flexibility and Efficiency of Use</span><span class="heuristic-tag">AC: Controllable</span></div>
+            </div>
+            <div class="finding-card">
+                <div class="finding-header">
+                    <span class="issue-badge sev2">O4</span>
+                    <span class="issue-title">No undo for deletion or for an accidental drag</span>
+                    <span class="severity-chip sev2">[2] Minor</span><span class="status-chip open">Open</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>No undo for deleting a print or spool, or for an accidental slot drop. Export is the only recovery path.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>A mis-click on Delete is permanent unless a recent export exists. See R1 on backups.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Add a short-lived &#x27;Undo&#x27; toast after delete, or at minimum remind the user to export before destructive actions.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> Unchanged; scope widened. Drag-to-reorder (new) also has no undo, though a drag is easy to reverse by hand.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN3 — User Control and Freedom</span><span class="heuristic-tag">AC: Controllable</span></div>
+            </div>
+            <div class="finding-card">
+                <div class="finding-header">
+                    <span class="issue-badge sev1">O2</span>
+                    <span class="issue-title">Register Print input is lost on page reload</span>
+                    <span class="severity-chip sev1">[1] Cosmetic</span><span class="status-chip open">Open</span><span class="status-chip withdrawn">was [2]</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>Register Print input (item name, checked filaments, grams) survives tab switches but is lost on page reload or when another save re-renders the checklist. No draft is kept.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Low impact: a reload mid-entry costs a few seconds of retyping. The live &#x27;Will save&#x27; line makes the current state visible.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Optional: keep a draft in sessionStorage. Low priority.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> Severity lowered 2 -&gt; 1 and finding corrected. v1 said navigating away discards input; tested 2026-12-07: switching tabs keeps it. Only a page reload loses it.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN3 — User Control and Freedom</span><span class="heuristic-tag">AC: Controllable</span></div>
+            </div>
+            <div class="finding-card resolved">
+                <div class="finding-header">
+                    <span class="issue-badge sev2">N1</span>
+                    <span class="issue-title">Register Print has no date field</span>
+                    <span class="severity-chip sev2">[2] Minor</span><span class="status-chip fixed">Fixed</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>Register Print always logs today&#x27;s date via todayISO(). No custom date field is available at log time.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Backdating a print requires finding the entry in Print Log → Edit after the fact. The Edit Print modal already has a date field — parity is missing at the point of entry.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Add a date input to the Register Print form. Default to today&#x27;s date but allow editing before submission.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> Fixed 2026-12-07. &#x27;Date printed&#x27; field defaults to today. Also fixed todayISO() using the UTC date (evening entries were stamped tomorrow).</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN7 — Flexibility and Efficiency of Use</span><span class="heuristic-tag">AC: Useful</span></div>
+            </div>
+            <div class="finding-card resolved">
+                <div class="finding-header">
+                    <span class="issue-badge sev2">N4</span>
+                    <span class="issue-title">More than 4 spools can be set to Loaded</span>
+                    <span class="severity-chip sev2">[2] Minor</span><span class="status-chip fixed">Fixed</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>Edit Spool allows setting any spool to &#x27;Loaded&#x27; regardless of how many are already loaded. The AMS view silently shows only the first 4 by dateLoaded.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Extra spools accumulate a &#x27;Loaded&#x27; status that no longer reflects physical reality. Data integrity degrades silently with no signal to the user.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Add a guard preventing a 5th spool from being marked Loaded. Surface a warning listing the currently loaded spools and require the user to unload one first.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> Fixed 2026-12-07. Add Spool and Edit Spool block a 5th Loaded spool with an inline message pointing to Swap.</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN5 — Error Prevention</span><span class="heuristic-tag">AC: Controllable</span></div>
+            </div>
+            <div class="finding-card resolved">
+                <div class="finding-header">
+                    <span class="issue-badge sev1">N5</span>
+                    <span class="issue-title">Grams entry allows over-drawing a spool</span>
+                    <span class="severity-chip sev1">[1] Cosmetic</span><span class="status-chip fixed">Fixed</span>
+                </div>
+                <div class="finding-body">
+                    <div class="wsw-row">
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">search</span>What</div><p>Register Print accepts any positive grams value with no pre-submission guard. remainingG can go significantly negative; a post-submission warning fires but no correction path is offered.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">trending_down</span>So What</div><p>Negative remaining grams corrupt inventory accuracy with no clear way to correct the overage without manually editing the spool.</p></div>
+                        <div class="wsw-item"><div class="wsw-label"><span class="material-symbols-outlined">build</span>Now What</div><p>Add pre-submission validation: warn the user if the entered grams exceed remainingG before the form submits. Offer the option to correct or proceed knowingly.</p></div>
+                    </div>
+                </div>
+                <div class="change-note"><strong>vs v1:</strong> Resolved 2026-12-07 by owner decision: a pre-save &#x27;will go negative&#x27; warning plus a Low flag under 100g (AMS + Register). Not a hard block, by design (negative grams are allowed).</div>
+                <div class="finding-footer"><span class="heuristic-tag">NN5 — Error Prevention</span><span class="heuristic-tag">AC: Useful</span></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const tabs = document.querySelectorAll('.tab-btn');
+    const panels = document.querySelectorAll('.tab-panel');
+    tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            tabs.forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected', 'false'); });
+            panels.forEach(p => p.classList.remove('active'));
+            tab.classList.add('active');
+            tab.setAttribute('aria-selected', 'true');
+            document.getElementById('panel-' + tab.dataset.tab).classList.add('active');
+        });
+    });
+</script>
+
+</body>
+</html>
