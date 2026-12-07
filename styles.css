@@ -753,3 +753,55 @@ html, body {
   text-align: center;
   white-space: nowrap;
 }
+
+.register-summary { margin-top: 0.5rem; }
+
+/* Inline form errors (replaces alert()) */
+.form-error {
+  margin-top: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: #fee2e2;
+  color: #991b1b;
+  border-radius: 6px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+/* AMS drag-to-reorder */
+.ams-hint { margin: 0 0 0.75rem; }
+.slot--filled { cursor: grab; }
+.slot--filled:active { cursor: grabbing; }
+.slot__grip { float: right; letter-spacing: -0.15em; opacity: 0.6; }
+.slot--dragging { opacity: 0.4; }
+.slot--drop-target { outline: 2px dashed var(--accent); outline-offset: -2px; }
+
+/* Low-stock flag (under 100g) */
+.badge-low {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.45rem;
+  background: #fef3c7;
+  color: #92400e;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+.slot--low .slot__bar-fill { background: #d97706; }
+
+/* Load Filament button in empty AMS slot */
+.btn-load {
+  background: #fff;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  padding: 0.3rem 0.7rem;
+  margin-top: 0.6rem;
+  font-size: 0.78rem;
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+.btn-load:hover { background: var(--accent); color: #fff; }

@@ -35,6 +35,7 @@
     <section class="pane" id="pane-ams">
       <div class="card">
         <h2>AMS Slots <span class="muted" id="amsSummary"></span></h2>
+        <p class="muted ams-hint">Drag a card to reorder. Match the slot numbers to your printer's AMS.</p>
         <div class="ams-grid" id="amsGrid"></div>
       </div>
     </section>
@@ -104,7 +105,7 @@
     <section class="pane hidden" id="pane-register">
       <div class="card">
         <h2>Register Print</h2>
-        <form id="registerForm" class="register-form">
+        <form id="registerForm" class="register-form" autocomplete="off">
           <div class="field">
             <label for="itemName">Item name <span class="required">*</span></label>
             <input type="text" id="itemName" required placeholder="e.g. Phone Stand" />
@@ -113,12 +114,20 @@
           <div class="field">
             <label>Filaments used</label>
             <div id="spoolChecklist" class="spool-checklist"></div>
+            <div id="registerSummary" class="register-summary muted"></div>
+          </div>
+
+          <div class="field field--half">
+            <label for="printDate">Date printed</label>
+            <input type="date" id="printDate" required />
           </div>
 
           <div class="field field--half">
             <label for="savingsInput">Retail value saved <span class="muted">optional ($)</span></label>
             <input type="number" id="savingsInput" step="0.01" min="0" placeholder="0.00" />
           </div>
+
+          <div id="registerError" class="form-error hidden" role="alert"></div>
 
           <div class="field">
             <button type="submit" class="btn-primary">Log Print</button>

@@ -14,7 +14,28 @@ function seedIfNeeded() {
   }
 }
 
-function loadSpools() { return JSON.parse(localStorage.getItem(KEYS.spools)) || []; }
+function loadSpools() { return assignSlots(JSON.parse(localStorage.getItem(KEYS.spools)) || []); }
+
+// Every Loaded spool gets a unique physical AMS slot (1..AMS_SLOT_COUNT); other spools get none.
+// Spools with a valid slot keep it. Spools without one (older data, newly loaded) take the first free
+// slot, oldest dateLoaded first, which reproduces the old load-date layout on first run.
+function assignSlots(spools) {
+  const loaded = spools.filter(s => s.status === 'Loaded')
+    .sort((a, b) => (a.dateLoaded || '').localeCompare(b.dateLoaded || '') || a.id - b.id);
+  spools.forEach(s => { if (s.status !== 'Loaded') s.amsSlot = null; });
+  const taken = new Set();
+  loaded.forEach(s => {
+    const ok = Number.isInteger(s.amsSlot) && s.amsSlot >= 1 && s.amsSlot <= AMS_SLOT_COUNT && !taken.has(s.amsSlot);
+    if (ok) taken.add(s.amsSlot); else s.amsSlot = null;
+  });
+  loaded.forEach(s => {
+    if (s.amsSlot != null) return;
+    for (let n = 1; n <= AMS_SLOT_COUNT; n++) {
+      if (!taken.has(n)) { s.amsSlot = n; taken.add(n); break; }
+    }
+  });
+  return spools;
+}
 function loadPrints() { return JSON.parse(localStorage.getItem(KEYS.prints)) || []; }
 function saveSpools(s) { localStorage.setItem(KEYS.spools, JSON.stringify(s)); }
 function savePrints(p) { localStorage.setItem(KEYS.prints, JSON.stringify(p)); }
@@ -34,7 +55,14 @@ const COLOR_MAP = {
 function byId(spools) { return Object.fromEntries(spools.map(s => [s.id, s])); }
 function escHtml(v) { return String(v ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function label(s) { return `${s.brand} ${s.color} ${s.type}`; }
-function fmtG(g) { return g == null ? '—' : `${(+g).toFixed(2)}g`; }
+function fmtG(g) { return g == null ? '—' : `${(+g).toFixed(1)}g`; }
+
+// A spool under this many grams is flagged Low (AMS Slots + Register Print).
+const LOW_STOCK_G = 100;
+function isLow(s) { return s.remainingG < LOW_STOCK_G; }
+function lowBadge(s) {
+  return isLow(s) ? `<span class="badge-low" title="Under ${LOW_STOCK_G}g remaining">Low</span>` : '';
+}
 function fmtDate(iso) {
   if (!iso) return '—';
   return new Date(iso + 'T00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -43,7 +71,19 @@ function pill(status) {
   return `<span class="pill pill--${status.toLowerCase().replace(/[^a-z]/g, '-')}">${status}</span>`;
 }
 function pct(rem, start) { return start ? Math.max(0, Math.min(100, (rem / start) * 100)) : 0; }
-function todayISO() { return new Date().toISOString().slice(0, 10); }
+function todayISO() {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; // local date, not UTC
+}
+
+// Inline error message in place of alert(). Pass '' to hide.
+function setFormError(id, msg) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.toggle('hidden', !msg);
+}
 
 // --- Tabs ---
 function switchTab(id) {
@@ -54,28 +94,30 @@ function switchTab(id) {
 // --- AMS view ---
 function renderAMS() {
   const spools = loadSpools();
-  const loaded = spools.filter(s => s.status === 'Loaded')
-    .sort((a, b) => (a.dateLoaded || '').localeCompare(b.dateLoaded || ''));
+  const bySlot = {};
+  spools.forEach(s => { if (s.status === 'Loaded' && s.amsSlot) bySlot[s.amsSlot] = s; });
 
-  document.getElementById('amsSummary').textContent = `(${loaded.length} of ${AMS_SLOT_COUNT} filled)`;
+  document.getElementById('amsSummary').textContent = `(${Object.keys(bySlot).length} of ${AMS_SLOT_COUNT} filled)`;
   const grid = document.getElementById('amsGrid');
   grid.innerHTML = '';
 
-  for (let i = 0; i < AMS_SLOT_COUNT; i++) {
+  for (let n = 1; n <= AMS_SLOT_COUNT; n++) {
     const div = document.createElement('div');
-    const s = loaded[i];
+    const s = bySlot[n];
+    div.dataset.slot = n;
     if (!s) {
       div.className = 'slot slot--empty';
-      div.innerHTML = `<div class="slot__num">Slot ${i + 1}</div><div class="slot__empty">empty</div>`;
+      div.innerHTML = `<div class="slot__num">Slot ${n}</div><div class="slot__empty">empty</div><button class="btn-load" data-slot="${n}">Load Filament</button>`;
     } else {
       const p = pct(s.remainingG, s.startingVolumeG);
       const barColor = COLOR_MAP[s.color] || '#d1d5db';
-      div.className = 'slot';
+      div.className = 'slot slot--filled' + (isLow(s) ? ' slot--low' : '');
+      div.draggable = true;
       div.innerHTML = `
         <div class="slot__color-bar" style="background:${barColor}"></div>
         <div class="slot__content">
-          <div class="slot__num">Slot ${i + 1}</div>
-          <div class="slot__title">${label(s)}</div>
+          <div class="slot__num">Slot ${n} <span class="slot__grip" aria-hidden="true">⋮⋮</span></div>
+          <div class="slot__title">${label(s)} ${lowBadge(s)}</div>
           <div class="slot__bar"><div class="slot__bar-fill" style="width:${p}%"></div></div>
           <div class="slot__meta">
             <span>${fmtG(s.remainingG)} left</span>
@@ -88,11 +130,79 @@ function renderAMS() {
     }
     grid.appendChild(div);
   }
+}
 
-  grid.addEventListener('click', e => {
-    const btn = e.target.closest('.btn-swap');
-    if (btn) openSwapModal(parseInt(btn.dataset.spoolId, 10));
-  });
+// --- Load Filament into an empty slot ---
+let _loadSlot = null;
+
+function openLoadModal(slot) {
+  _loadSlot = slot;
+  const statusOrder = { 'Open': 0, 'Closed/New': 1 };
+  const available = loadSpools()
+    .filter(s => s.status !== 'Loaded' && s.status !== 'Finished')
+    .sort((a, b) => (statusOrder[a.status] ?? 2) - (statusOrder[b.status] ?? 2));
+
+  if (!available.length) {
+    openModal(`Load Filament — Slot ${slot}`, `
+      <p>No spools available in inventory. Add a spool first.</p>
+      <div class="modal-actions"><button class="btn-ghost" onclick="closeModal()">Close</button></div>
+    `);
+    return;
+  }
+
+  const options = available.map(s =>
+    `<option value="${s.id}">${label(s)} — ${s.status} (${fmtG(s.remainingG)} left)${isLow(s) ? ' · Low' : ''}</option>`
+  ).join('');
+
+  openModal(`Load Filament — Slot ${slot}`, `
+    <p>Loading into <strong>Slot ${slot}</strong>.</p>
+    <div class="field" style="margin-top:1rem">
+      <label for="loadSelect">Load from inventory:</label>
+      <select id="loadSelect" class="select-input">
+        <option value="">— choose a spool —</option>
+        ${options}
+      </select>
+    </div>
+    <div id="loadError" class="form-error hidden" role="alert"></div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="confirmLoad()">Load</button>
+    </div>
+  `);
+}
+
+function confirmLoad() {
+  const selectedId = parseInt(document.getElementById('loadSelect').value, 10);
+  if (!selectedId) { setFormError('loadError', 'Choose a spool to load.'); return; }
+
+  const spools = loadSpools();
+  const incoming = spools.find(s => s.id === selectedId);
+  const taken = spools.some(s => s.status === 'Loaded' && s.amsSlot === _loadSlot);
+  if (!incoming || taken) { closeModal(); renderAMS(); return; }
+
+  incoming.status = 'Loaded';
+  incoming.dateLoaded = todayISO();
+  incoming.amsSlot = _loadSlot;
+
+  saveSpools(spools);
+  closeModal();
+  renderAMS();
+  renderInventory();
+  renderRegisterForm();
+}
+
+// Move the spool in slot `from` to slot `to`. If `to` is occupied the two spools trade places.
+function moveSlot(from, to) {
+  if (from === to) return;
+  const spools = loadSpools();
+  const mover = spools.find(s => s.status === 'Loaded' && s.amsSlot === from);
+  if (!mover) return;
+  const other = spools.find(s => s.status === 'Loaded' && s.amsSlot === to);
+  mover.amsSlot = to;
+  if (other) other.amsSlot = from;
+  saveSpools(spools);
+  renderAMS();
+  renderRegisterForm();
 }
 
 // --- Inventory view ---
@@ -147,7 +257,7 @@ function renderInventory() {
       <td>${pill(s.status)}</td>
       <td>${fmtDate(s.dateLoaded)}</td><td>${fmtDate(s.dateCompleted)}</td>
       <td class="num">${s.startingVolumeG}</td>
-      <td class="num">${s.remainingG}</td>
+      <td class="num">${(+s.remainingG).toFixed(1)}</td>
       <td class="num">${s.numberOfPrints}</td>
       <td class="action-col"><button class="btn-edit" data-spool-id="${s.id}" title="Edit spool">Edit</button></td>
     `;
@@ -357,6 +467,7 @@ function openSwapModal(currentSpoolId) {
         ${options}
       </select>
     </div>
+    <div id="swapError" class="form-error hidden" role="alert"></div>
     <div class="modal-actions">
       <button class="btn-ghost" onclick="closeModal()">Cancel</button>
       <button class="btn-primary" onclick="confirmSwap()">Confirm Swap</button>
@@ -366,14 +477,15 @@ function openSwapModal(currentSpoolId) {
 
 function confirmSwap() {
   const selectedId = parseInt(document.getElementById('swapSelect').value, 10);
-  if (!selectedId) { alert('Please choose a spool.'); return; }
+  if (!selectedId) { setFormError('swapError', 'Choose a spool to load.'); return; }
 
   const spools = loadSpools();
   const outgoing = spools.find(s => s.id === _swapCurrentSpoolId);
   const incoming = spools.find(s => s.id === selectedId);
 
-  if (outgoing) outgoing.status = 'Open';
-  if (incoming) { incoming.status = 'Loaded'; incoming.dateLoaded = todayISO(); }
+  const slot = outgoing ? outgoing.amsSlot : null;
+  if (outgoing) { outgoing.status = 'Open'; outgoing.amsSlot = null; }
+  if (incoming) { incoming.status = 'Loaded'; incoming.dateLoaded = todayISO(); incoming.amsSlot = slot; }
 
   saveSpools(spools);
   closeModal();
@@ -431,6 +543,7 @@ function openAddSpoolModal() {
           <input type="date" id="as-date-completed" />
         </div>
       </div>
+      <div id="addSpoolError" class="form-error hidden" role="alert"></div>
       <div class="modal-actions">
         <button type="button" class="btn-ghost" onclick="closeModal()">Cancel</button>
         <button type="submit" class="btn-primary">Add Spool</button>
@@ -446,9 +559,19 @@ function openAddSpoolModal() {
   document.getElementById('addSpoolForm').addEventListener('submit', handleAddSpool);
 }
 
+// Number of spools currently Loaded (optionally ignoring one spool).
+function loadedCount(spools, exceptId) {
+  return spools.filter(s => s.status === 'Loaded' && s.id !== exceptId).length;
+}
+const AMS_FULL_MSG = `All ${AMS_SLOT_COUNT} AMS slots are full. Swap a spool from the AMS Slots tab instead.`;
+
 function handleAddSpool(e) {
   e.preventDefault();
   const spools = loadSpools();
+  if (document.getElementById('as-status').value === 'Loaded' && loadedCount(spools) >= AMS_SLOT_COUNT) {
+    setFormError('addSpoolError', AMS_FULL_MSG);
+    return;
+  }
   const newId = spools.length ? Math.max(...spools.map(s => s.id)) + 1 : 1;
   const starting = parseFloat(document.getElementById('as-starting').value);
   const remainingRaw = document.getElementById('as-remaining').value;
@@ -533,6 +656,7 @@ function openEditSpoolModal(spoolId) {
           <input type="date" id="es-date-completed" value="${s.dateCompleted || ''}" />
         </div>
       </div>
+      <div id="editSpoolError" class="form-error hidden" role="alert"></div>
       <div class="modal-actions modal-actions--split">
         <button type="button" class="btn-danger-ghost" onclick="openDeleteSpoolConfirm(${spoolId})">Delete Spool</button>
         <div class="modal-actions__right">
@@ -560,6 +684,11 @@ function handleEditSpool(e, spoolId) {
   const spools = loadSpools();
   const s = spools.find(sp => sp.id === spoolId);
   if (!s) { closeModal(); return; }
+
+  if (document.getElementById('es-status').value === 'Loaded' && s.status !== 'Loaded' && loadedCount(spools, s.id) >= AMS_SLOT_COUNT) {
+    setFormError('editSpoolError', AMS_FULL_MSG);
+    return;
+  }
 
   s.brand    = document.getElementById('es-brand').value.trim();
   s.color    = document.getElementById('es-color').value.trim();
@@ -668,6 +797,7 @@ function openEditPrintModal(printId) {
         <label>Filaments used</label>
         <div class="spool-checklist" id="ep-checklist">${checklistHtml}</div>
       </div>
+      <div id="editPrintError" class="form-error hidden" role="alert"></div>
       <div class="modal-actions modal-actions--split">
         <button type="button" class="btn-danger-ghost" onclick="openDeletePrintModal(${printId})">Delete Print</button>
         <div class="modal-actions__right">
@@ -712,7 +842,8 @@ function handleEditPrint(e, printId) {
       newUsage.push({ spoolId: parseInt(cb.dataset.spoolId, 10), grams: g });
     }
   });
-  if (invalid) { alert('Enter grams for every checked filament.'); return; }
+  if (invalid) { setFormError('editPrintError', 'Enter grams for every checked filament.'); return; }
+  setFormError('editPrintError', '');
 
   // 1. Revert old usage on spools (add grams back, decrement print count)
   p.usage.forEach(u => {
@@ -890,7 +1021,7 @@ function renderStats() {
       ${statCard('Prints Logged', prints.length)}
       ${statCard('Filament Used', totalGrams.toFixed(1) + 'g')}
       ${statCard('Retail Value Saved', '$' + totalSavings.toFixed(2))}
-      ${statCard('Remaining (active spools)', totalRemaining.toFixed(0) + 'g')}
+      ${statCard('Remaining (active spools)', totalRemaining.toFixed(1) + 'g')}
     </div>
     <div class="stats-row">
       <div class="card">
@@ -915,7 +1046,7 @@ function renderRegisterForm() {
   const statusOrder = { 'Loaded': 0, 'Open': 1, 'Closed/New': 2 };
   const active = spools
     .filter(s => s.status !== 'Finished')
-    .sort((a, b) => (statusOrder[a.status] ?? 3) - (statusOrder[b.status] ?? 3));
+    .sort((a, b) => (statusOrder[a.status] ?? 3) - (statusOrder[b.status] ?? 3) || (a.amsSlot ?? 0) - (b.amsSlot ?? 0));
 
   const container = document.getElementById('spoolChecklist');
   container.innerHTML = '';
@@ -934,9 +1065,9 @@ function renderRegisterForm() {
     const row = document.createElement('label');
     row.className = 'spool-check-row';
     row.innerHTML = `
-      <input type="checkbox" class="spool-cb" data-spool-id="${s.id}">
-      <span class="spool-label">${label(s)} <span class="muted">(${fmtG(s.remainingG)} left)</span></span>
-      <input type="number" class="grams-input" disabled placeholder="g" step="0.1" min="0.1">
+      <input type="checkbox" class="spool-cb" data-spool-id="${s.id}" autocomplete="off">
+      <span class="spool-label">${s.status === 'Loaded' && s.amsSlot ? `<span class="muted">Slot ${s.amsSlot}</span> ` : ''}${label(s)} <span class="muted">(${fmtG(s.remainingG)} left)</span> ${lowBadge(s)}</span>
+      <input type="number" class="grams-input" disabled placeholder="g" step="0.1" min="0.1" autocomplete="off">
     `;
     container.appendChild(row);
   });
@@ -948,8 +1079,40 @@ function renderRegisterForm() {
       gi.disabled = !cb.checked;
       if (!cb.checked) gi.value = '';
       else gi.focus();
+      updateRegisterSummary();
     });
   });
+  container.querySelectorAll('.grams-input').forEach(gi => gi.addEventListener('input', updateRegisterSummary));
+  updateRegisterSummary();
+}
+
+// Shows exactly what will be saved, so a stray checked spool is visible before Log Print.
+function updateRegisterSummary() {
+  setFormError('registerError', '');
+  const map = byId(loadSpools());
+  const parts = [...document.querySelectorAll('.spool-cb:checked')].map(cb => {
+    const s = map[parseInt(cb.dataset.spoolId, 10)];
+    const g = cb.closest('.spool-check-row').querySelector('.grams-input').value;
+    return `${s ? label(s) : 'spool ' + cb.dataset.spoolId} ${g ? g + 'g' : '(enter grams)'}`;
+  });
+  const over = [...document.querySelectorAll('.spool-cb:checked')].map(cb => {
+    const s = map[parseInt(cb.dataset.spoolId, 10)];
+    const g = parseFloat(cb.closest('.spool-check-row').querySelector('.grams-input').value);
+    return s && g > s.remainingG ? `${label(s)} has only ${fmtG(s.remainingG)} left` : null;
+  }).filter(Boolean);
+  const warn = over.length ? ` ⚠ ${over.join('; ')} — it will go negative.` : '';
+  document.getElementById('registerSummary').textContent = (parts.length ? `Will save: ${parts.join(' · ')}` : 'No filament selected.') + warn;
+}
+
+// Explicitly clears every field; does not rely on form.reset() or browser form-state restore.
+function clearRegisterForm() {
+  document.getElementById('itemName').value = '';
+  document.getElementById('savingsInput').value = '';
+  document.getElementById('printDate').value = todayISO();
+  setFormError('registerError', '');
+  document.querySelectorAll('.spool-cb').forEach(cb => { cb.checked = false; });
+  document.querySelectorAll('.grams-input').forEach(gi => { gi.value = ''; gi.disabled = true; gi.classList.remove('input-error'); });
+  updateRegisterSummary();
 }
 
 function handleRegisterSubmit(e) {
@@ -969,7 +1132,8 @@ function handleRegisterSubmit(e) {
       gi.classList.remove('input-error');
     }
   });
-  if (invalid) { alert('Enter grams for every checked filament.'); return; }
+  if (invalid) { setFormError('registerError', 'Enter grams for every checked filament.'); return; }
+  setFormError('registerError', '');
 
   // Build usage array
   const usage = [];
@@ -980,7 +1144,7 @@ function handleRegisterSubmit(e) {
   // Save new print
   const prints = loadPrints();
   const newId = prints.length ? Math.max(...prints.map(p => p.id)) + 1 : 1;
-  prints.push({ id: newId, date: todayISO(), item: itemName, savingsUSD: savings, usage });
+  prints.push({ id: newId, date: document.getElementById('printDate').value || todayISO(), item: itemName, savingsUSD: savings, usage });
   savePrints(prints);
 
   // Update spool remaining + print count
@@ -994,14 +1158,18 @@ function handleRegisterSubmit(e) {
   });
   saveSpools(spools);
 
+  // Clear the form first so a rendering error below can never leave old entries checked
+  const savedSummary = usage.map(u => { const s = spools.find(sp => sp.id === u.spoolId); return `${s ? label(s) : 'spool ' + u.spoolId} ${u.grams}g`; }).join(', ');
+  clearRegisterForm();
+
   // Re-render all views so they reflect the new data
   renderAMS();
   renderInventory();
   renderPrints();
   renderRegisterForm();
+  clearRegisterForm();
 
-  // Reset form and show confirmation (with warning if any spool ran out)
-  document.getElementById('registerForm').reset();
+  // Show confirmation (with warning if any spool ran out)
   const spoolsAfter = loadSpools();
   const exhausted = usage
     .map(u => spoolsAfter.find(sp => sp.id === u.spoolId))
@@ -1010,10 +1178,10 @@ function handleRegisterSubmit(e) {
   const msg = document.getElementById('successMsg');
   if (exhausted.length) {
     const names = exhausted.map(label).join(', ');
-    msg.textContent = `Print logged. ⚠ ${names} ${exhausted.length > 1 ? 'are' : 'is'} at 0g or below — open Inventory to mark ${exhausted.length > 1 ? 'them' : 'it'} Finished.`;
+    msg.textContent = `Print logged: ${itemName} — ${savedSummary}. ⚠ ${names} ${exhausted.length > 1 ? 'are' : 'is'} at 0g or below — open Inventory to mark ${exhausted.length > 1 ? 'them' : 'it'} Finished.`;
     msg.classList.add('success-msg--warn');
   } else {
-    msg.textContent = 'Print logged!';
+    msg.textContent = `Print logged: ${itemName} — ${savedSummary || 'no filament'}.`;
     msg.classList.remove('success-msg--warn');
   }
   msg.classList.remove('hidden');
@@ -1031,6 +1199,7 @@ renderInventory();
 renderPrints();
 renderStats();
 renderRegisterForm();
+document.getElementById('printDate').value = todayISO();
 
 document.querySelectorAll('.tab-btn').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -1045,6 +1214,45 @@ document.getElementById('exportBtn').addEventListener('click', exportData);
 document.getElementById('importFile').addEventListener('change', e => {
   handleImportFile(e.target.files[0]);
   e.target.value = ''; // reset so the same file can be re-imported if needed
+});
+
+// AMS grid: Swap button + drag-to-reorder (delegated; the grid is rebuilt on every render)
+const amsGridEl = document.getElementById('amsGrid');
+let _dragFromSlot = null;
+amsGridEl.addEventListener('click', e => {
+  const btn = e.target.closest('.btn-swap');
+  if (btn) { openSwapModal(parseInt(btn.dataset.spoolId, 10)); return; }
+  const loadBtn = e.target.closest('.btn-load');
+  if (loadBtn) openLoadModal(parseInt(loadBtn.dataset.slot, 10));
+});
+amsGridEl.addEventListener('dragstart', e => {
+  const card = e.target.closest('.slot--filled');
+  if (!card) return;
+  _dragFromSlot = parseInt(card.dataset.slot, 10);
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', String(_dragFromSlot));
+  card.classList.add('slot--dragging');
+});
+amsGridEl.addEventListener('dragover', e => {
+  if (_dragFromSlot == null) return;
+  const slot = e.target.closest('.slot');
+  if (!slot) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  amsGridEl.querySelectorAll('.slot--drop-target').forEach(el => { if (el !== slot) el.classList.remove('slot--drop-target'); });
+  if (parseInt(slot.dataset.slot, 10) !== _dragFromSlot) slot.classList.add('slot--drop-target');
+});
+amsGridEl.addEventListener('drop', e => {
+  const slot = e.target.closest('.slot');
+  if (!slot || _dragFromSlot == null) return;
+  e.preventDefault();
+  const from = _dragFromSlot;
+  _dragFromSlot = null;
+  moveSlot(from, parseInt(slot.dataset.slot, 10));
+});
+amsGridEl.addEventListener('dragend', () => {
+  _dragFromSlot = null;
+  amsGridEl.querySelectorAll('.slot--dragging, .slot--drop-target').forEach(el => el.classList.remove('slot--dragging', 'slot--drop-target'));
 });
 
 // Inventory edit buttons (delegated)
